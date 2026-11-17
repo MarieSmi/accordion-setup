@@ -873,6 +873,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 .acc-more__move:hover { background: var(--menu-item-hover); }
 .acc-more__move:hover .acc-more__sub { display: flex; }
 .acc-more__sub .acc-more__item:hover { background: var(--menu-item-hover); }
+/* «Вверх» / «Вниз» у крайнего пункта — неактивны: серые, без ховера */
+.mw-menu__item.acc-more__item.is-disabled { cursor: default; }
+.acc-more__sub .acc-more__item.is-disabled:hover { background: none; }
+.acc-more__item.is-disabled .mw-menu__text, .acc-more__item.is-disabled .ico24 { color: var(--readonly); }
 /* переименование пункта аккордеона: поле на месте названия — только каретка, без подчёркивания */
 .acc-rename {
   position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; outline: none; background: transparent;
@@ -961,9 +965,10 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 .kinds { display: none; position: absolute; inset: 0; z-index: 45; align-items: flex-start; gap: 48px; padding: 48px; background: var(--ctor-bg); }
 .stage[data-scenario="submenu-kinds"] #submenuKinds,
 .stage[data-scenario="submenu-editor"] #editorOnly,
-.stage[data-scenario="experiment"] #editorPair { display: flex; }
+.stage[data-scenario="experiment"] #editorPair,
+.stage[data-scenario="menu-setup"] #menuSetup { display: flex; }
 /* «Редактор подменю»: редактор и его всплывашки — поверх фона сценария */
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"]) .sm-editor { z-index: 46; }
+.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) .sm-editor { z-index: 46; }
 /* слева рантайм, справа дизайнтайм (сам редактор лежит поверх, под подписью) — по обе стороны от середины сцены */
 .editor-only { padding-top: 120px; }
 .editor-only > * { flex: 1; }
@@ -977,6 +982,7 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 .editor-only__design { padding-left: 40px; }
 /* «Добавление колонок»: два варианта по половинам сцены, подпись и редактор под ней — в 200 от левого края половины */
 .editor-pair > .kind { padding-left: 200px; }
+.menu-setup > .kind { padding-left: 600px; } /* «Настройка меню»: один редактор — ближе к середине сцены */
 .exp-rt__preview .submenu { width: max-content; } /* рантайм подменю — по содержимому, а не на всю половину сцены */
 /* неживая копия редактора на месте неактивного варианта: курсор на ней делает её живой (app.js) */
 .sme-ghost .sme-tb, .sme-ghost [data-tip]::after { display: none; }
@@ -990,9 +996,11 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 .sme-empty__btn:hover .ico24 { color: #313e78; } /* ховерится только иконка, не вся ячейка */
 .sme-stub { outline: none; }
 .sme-stub { height: 53px; min-width: 210px; } /* как карточка с одним виджетом (6 + 39 + 6 + рамки) — окно не прыгает по высоте */
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"]) :is(.icon-pick, .item-win) { z-index: 47; }
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"]) :is(.plus-menu, .iw-menu) { z-index: 48; } /* меню — поверх окна настроек пункта */
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"]) .confirm-layer { z-index: 48; }
+.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) :is(.icon-pick, .item-win) { z-index: 47; }
+.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) :is(.plus-menu, .iw-menu) { z-index: 48; } /* меню — поверх окна настроек пункта */
+/* меню «⋯» виджета (из тулбара или из «⋮» команд пункта) — поверх редактора и фона сценария */
+.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) #smeMore { z-index: 48; }
+.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) .confirm-layer { z-index: 48; }
 /* «Настроить» — кнопка-ссылка label внизу аккордеона по центру, 8 от низа. В «Общем демо» появляется по долгому наведению на меню
    (курсор задержался на аккордеоне 0,5 с), уходит вместе с курсором; пока открыт редактор аккордеона — видна.
    Иконка 16 и отступ 4, текст 14; цвет — из макета: label #8991a9; по наведению цвет не меняется, текст подчёркивается.
@@ -1328,6 +1336,43 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .sme-mk__dot:hover::after, .is-active > .sme-mk__dot::after { display: block; }
 .sme-card.is-edge-col > .sme-mk--col-left { left: -14px; }
 .sme-card.is-edge-col > .sme-mk--col-right { right: -14px; }
+
+/* «Настройка меню» (эксперимент): виджет не выделяется и рамкой по ховеру не обводится — только подложка;
+   команды «Удалить» и «⋮» по ховеру — как у пункта аккордеона в режиме чтения (после задержки, подложка до правого края) */
+.sme-card.is-menu-setup .sme-w, .sme-card.is-menu-setup .sme-w:hover { border-color: transparent; }
+.sme-card.is-menu-setup:not(.is-dragging) .sme-w:hover:not(:has(> .sme-mk--gap:hover)), .sme-card.is-menu-setup .sme-w.is-menu { background: var(--menu-item-hover); }
+/* при перетаскивании подложки нет: пункт, в который ляжет виджет, — только пунктирная обводка */
+.ms-cmds {
+  position: absolute; right: 0; top: 0; bottom: 0; z-index: 1;
+  display: flex; align-items: center; gap: 6px; padding: 0 8px 0 2px;
+  background: var(--menu-item-hover); opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+.ms-cmds::before {
+  content: ""; position: absolute; left: -12px; top: 0; bottom: 0; width: 12px;
+  background: linear-gradient(to right, transparent, var(--menu-item-hover));
+}
+/* команды — иконки-ссылки ui-kit (.btn--link.btn--style-label.btn--icon.btn--size-m); пока открыто меню «⋮», она как при наведении */
+.ms-cmd.btn { outline: none; }
+.ms-cmd--dots.is-active { --btn-ic: var(--btn-ic-h); }
+.sme-w.is-delay:not(:has(> .sme-mk--gap:hover)) > .ms-cmds, .sme-w.is-menu > .ms-cmds { opacity: 1; pointer-events: auto; }
+.sme-card.is-dragging .ms-cmds { display: none; }
+/* линия с плюсом между пунктами: зона на границе виджетов; курсор в ней — тонкая бледная линия на ширину пункта
+   и белая точка по центру, плюсом — при наведении на точку (как «Линия у края» у новой колонки) */
+.sme-card.is-menu-setup .sme-mk--gap {
+  display: flex; left: 8px; right: 8px; bottom: -7px; width: auto; height: 14px; transform: none; opacity: 0; z-index: 3; cursor: default;
+}
+.sme-card.is-menu-setup .sme-mk--gap > .sme-mk__dot { cursor: pointer; }
+.sme-card.is-menu-setup .sme-mk--gap-top { top: -7px; bottom: auto; }
+.sme-card.is-menu-setup .sme-mk--gap:is(:hover, .is-active) { opacity: 1; }
+.sme-card.is-menu-setup .sme-mk--gap::after { display: none; }
+/* линия — во всю ширину пункта с отступом 8 с каждой стороны; толщина --hair (не тоньше экранного пикселя): 1px фоном
+   в уменьшенной сцене местами пропадает */
+.sme-card.is-menu-setup .sme-mk--gap::before {
+  position: absolute; left: 0; right: 0; top: 50%; width: auto; height: var(--hair, 1px); transform: translateY(-50%);
+  border: 0; border-radius: 0; background: var(--info-border-soft); pointer-events: none;
+}
+.sme-card.is-menu-setup .sme-mk--gap:is(:hover, .is-active)::before { width: auto; height: var(--hair, 1px); background: var(--info-border-soft); }
+.sme-card.is-menu-setup .sme-w.is-folded > .sme-mk--gap { display: none; }
 
 /* ---------- Редактор аккордеона: окно редактора подменю, внутри — аккордеон в его цветах ---------- */
 .acc-editor { width: 300px; }

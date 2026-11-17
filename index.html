@@ -8,6 +8,8 @@
   <!-- токены и рамка демо (шапка и вспомогательная панель) — github.com/MarieSmi/ui-kit -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/MarieSmi/ui-kit@1.0.0/tokens.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/MarieSmi/ui-kit@1.0.0/components/demo-frame/demo-frame.css">
+  <!-- кнопки ui-kit: иконки-ссылки команд пункта в «Настройке меню» (все токены кнопки есть в tokens.css 1.0.0) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/MarieSmi/ui-kit@1.19.0/components/button/button.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -615,7 +617,7 @@
             <div class="acc-more__sub">
               <div class="mw-menu__item acc-more__item" data-act="up"><span class="ico24">&#xE672;</span><span class="mw-menu__text">Вверх</span></div>
               <div class="mw-menu__item acc-more__item" data-act="down"><span class="ico24">&#xE673;</span><span class="mw-menu__text">Вниз</span></div>
-              <div class="mw-menu__item acc-more__item"><span class="ico24">&#xE63F;</span><span class="mw-menu__text">В другой раздел</span></div>
+              <div class="mw-menu__item acc-more__item acc-more__out" data-act="out"><span class="ico24">&#xE63F;</span><span class="mw-menu__text">Вынести из подменю</span></div>
             </div>
           </div>
           <button class="mw-menu__item acc-more__item" type="button" data-act="delete"><span class="ico24 acc-more__danger">&#xEB72;</span><span class="mw-menu__text">Удалить</span></button>
@@ -632,7 +634,7 @@
             <div class="acc-more__sub">
               <div class="mw-menu__item acc-more__item" data-act="up"><span class="ico24">&#xE672;</span><span class="mw-menu__text">Вверх</span></div>
               <div class="mw-menu__item acc-more__item" data-act="down"><span class="ico24">&#xE673;</span><span class="mw-menu__text">Вниз</span></div>
-              <div class="mw-menu__item acc-more__item"><span class="ico24">&#xE63F;</span><span class="mw-menu__text">В другой раздел</span></div>
+              <div class="mw-menu__item acc-more__item acc-more__out"><span class="ico24">&#xE63F;</span><span class="mw-menu__text">В другой раздел</span></div>
             </div>
           </div>
           <button class="mw-menu__item acc-more__item" type="button" data-act="delete"><span class="ico24 acc-more__danger">&#xEB72;</span><span class="mw-menu__text">Удалить</span></button>
@@ -1115,6 +1117,12 @@
         <div class="kind" data-v="plus"><div class="kind__label">Как в общем демо</div>
           <div class="kind exp-rt" hidden><div class="kind__label">Рантайм — подменю</div><div class="exp-rt__preview"></div></div></div>
         <div class="kind" data-v="line"><div class="kind__label">Линия у края</div>
+          <div class="kind exp-rt" hidden><div class="kind__label">Рантайм — подменю</div><div class="exp-rt__preview"></div></div></div>
+      </div>
+      <!-- Экспериментальный сценарий «Настройка меню»: один редактор «Документов» (5 пунктов) — виджеты не выделяются и не обводятся;
+           по ховеру на пункте команды «Удалить» и «⋮» (как у пункта аккордеона), между пунктами — линия с плюсом; под редактором — рантайм -->
+      <div class="kinds editor-only editor-pair menu-setup" id="menuSetup">
+        <div class="kind"><div class="kind__label">Настройка меню</div>
           <div class="kind exp-rt" hidden><div class="kind__label">Рантайм — подменю</div><div class="exp-rt__preview"></div></div></div>
       </div>
     </div>

@@ -155,6 +155,8 @@
       { id: 'demo', title: 'Общее демо' },
       // «Добавление колонок» — на одном экране два редактора подменю из 5 пунктов: плюсы по краям карточки, как в «Общем демо», и тонкая линия с точкой у края
       { id: 'experiment', title: 'Добавление колонок' },
+      // «Настройка меню» (эксперимент) — один редактор: виджеты не выделяются; по ховеру пункта «Удалить» и «⋮», между пунктами — линия с плюсом
+      { id: 'menu-setup', title: 'Настройка меню' },
       // «Редактор» — вилка: scratch — редактор без пунктов, ready — готовое «Документы»
       { group: 'Подменю', items: [
         { id: 'submenu-kinds', title: 'Виды подменю и пунктов' },
@@ -172,6 +174,8 @@
       { title: 'Макет', href: 'https://www.figma.com/proto/9eLwMJLQCwT0xHKviN2j1P/%D0%9D%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0-%D0%B0%D0%BA%D0%BA%D0%BE%D1%80%D0%B4%D0%B5%D0%BE%D0%BD%D0%B0-%D0%B2-%D0%BA%D0%BE%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%82%D0%BE%D1%80%D0%B5?node-id=15961-69245&t=s00ww53K0w0788Dp-0&scaling=min-zoom&content-scaling=fixed&starting-point-node-id=15961%3A69245&page-id=15961%3A68013&hide-ui=1' },
       // демо прототипа настройки интерфейса (github.com/MarieSmi/interface-prototype)
       { title: 'Настройка интерфейса', href: 'https://mariesmi.github.io/interface-prototype/' },
+      // обзор конкурентов: как в других продуктах входят в режим правки меню и выходят из него
+      { title: 'Обзор конкурентов', href: 'https://claude.ai/artifact/DQAzb73g5sdBL2J49H8gk6' },
     ],
     team: [
       { label: 'Design', name: 'Смирнова Мария', links: [
@@ -662,7 +666,7 @@
     const to = navPending;
     navPending = null;
     if (answer === 'cancel' || !to) return;
-    if (answer === 'no') restore(hist[0]);
+    if (answer === 'no') restore(withSections(hist[0], snapshot())); // «Нет» откатывает только правки страницы, аккордеон остаётся как есть
     resetHistory(); // сохранено или откачено — новая страница начинает с чистой истории
     goPage(to.section, to.item);
   });
@@ -1118,6 +1122,11 @@
   // (подменю: «Вверх» / «Вниз» меняют пункт местами с соседом, «В другой раздел» — только ховер); «Удалить» — пункт уходит (отмена в шапке возвращает).
   // У второй строки (выбранный пункт подменю) то же меню, действия — с этим пунктом подменю.
   const accMore = $('#accMore');
+  // «Вверх» / «Вниз» в подменю «Переместить»: у крайнего в эту сторону (или упирающегося в закреплённый) — неактивны
+  function setMoveState(menu, can) {
+    for (const act of ['up', 'down']) $(`[data-act="${act}"]`, menu).classList.toggle('is-disabled', !can(act === 'up' ? -1 : 1));
+  }
+  const moveOff = (e) => !!e.target.closest('[data-act].is-disabled');
   let am = null; // { id, sub, li }
   const accMoreOn = () => stage.dataset.scenario === 'demo';
   function toggleAccMore(id, cmd, sub) {
@@ -1129,6 +1138,10 @@
     const li = cmd.closest('.acc-item');
     am = { id, sub, li };
     li.classList.add('is-menu');
+    setMoveState(accMore, (step) => canMoveAcc(id, sub, step));
+    const out = $('.acc-more__out', accMore);
+    if (sub) out.dataset.act = 'out'; else delete out.dataset.act;
+    $('.mw-menu__text', out).textContent = sub ? 'Вынести из подменю' : 'В другой раздел';
     accMore.hidden = false;
     const r = stageRect(cmd);
     // у левого края сцены меню не помещается целиком — прижимается к краю (крестик тогда правее «⋮»)
@@ -1150,23 +1163,50 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && am) closeAccMore(); });
   accMore.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act || !am) return;
+    if (!act || !am || moveOff(e)) return;
     const { id, sub, li } = am;
     closeAccMore();
     if (act === 'edit') openEditor(id);
     else if (act === 'rename') startAccRename(li, id, sub);
     else if (act === 'delete') deleteAccItem(id, sub);
     else if (act === 'up' || act === 'down') moveAccItem(id, sub, act === 'up' ? -1 : 1);
+    else if (act === 'out') outAccItem(id);
   });
 
+  // «Вынести из подменю» у второй строки: пункт (с вложенными) сразу встаёт разделом аккордеона под своим разделом и открывается
+  function outAccItem(id) {
+    const sec = SECTIONS.find((s) => s.id === id);
+    const [ci, ii] = state.page.item.split(':').map(Number);
+    sec.submenu.cols = sec.submenu.cols.map((c) => c.slice());
+    const col = sec.submenu.cols[ci];
+    const block = col.splice(ii, kidsOf(col, ii) + 1);
+    if (ci > 0 && !col.length) sec.submenu.cols.splice(ci, 1);
+    const ns = outSection(sec, block);
+    const at = SECTIONS.indexOf(sec);
+    SECTIONS.splice(sec.pinned ? at : at + 1, 0, ns);
+    goPage(ns.id, null);
+    renderAccordion();
+    record();
+  }
+
   // «Переместить → Вверх / Вниз»: пункт меняется местами с соседом (как в редакторах); закреплённый внизу остаётся последним,
-  // у крайнего в эту сторону ничего не происходит. У второй строки — пункт подменю в своей колонке (уровень прежний).
-  function moveAccItem(id, sub, step) {
+  // у крайнего в эту сторону «Вверх» / «Вниз» неактивны. У второй строки — пункт подменю в своей колонке (уровень прежний).
+  function canMoveAcc(id, sub, step) {
     const sec = SECTIONS.find((s) => s.id === id);
     if (sub) {
       const [ci, ii] = state.page.item.split(':').map(Number);
       const col = sec.submenu.cols[ci], j = ii + step;
-      if (j < 0 || j >= col.length || col[ii].pinned || col[j].pinned) return;
+      return j >= 0 && j < col.length && !col[ii].pinned && !col[j].pinned;
+    }
+    const i = SECTIONS.indexOf(sec), j = i + step;
+    return j >= 0 && j < SECTIONS.length && !sec.pinned && !SECTIONS[j].pinned;
+  }
+  function moveAccItem(id, sub, step) {
+    if (!canMoveAcc(id, sub, step)) return;
+    const sec = SECTIONS.find((s) => s.id === id);
+    if (sub) {
+      const [ci, ii] = state.page.item.split(':').map(Number);
+      const j = ii + step;
       sec.submenu.cols = sec.submenu.cols.map((c) => c.slice());
       const c = sec.submenu.cols[ci];
       [c[ii], c[j]] = [c[j], c[ii]];
@@ -1174,7 +1214,6 @@
       updatePage();
     } else {
       const i = SECTIONS.indexOf(sec), j = i + step;
-      if (j < 0 || j >= SECTIONS.length || sec.pinned || SECTIONS[j].pinned) return;
       [SECTIONS[i], SECTIONS[j]] = [SECTIONS[j], SECTIONS[i]];
     }
     renderAccordion();
@@ -1267,7 +1306,7 @@
   let iw = null; // окно настроек пункта: { key, title, level, pinned, cmd, show, panel, side, nums, start }
 
   const cloneDraft = (d) => ({ ...d, cols: d.cols.map((c) => c.slice()) });
-  const draftKey = (d) => JSON.stringify([d.title, d.icon, d.head, d.headRight ?? null, d.headPageId ?? null, d.showHead, d.cols]);
+  const draftKey = (d) => JSON.stringify([d.title, d.icon, d.head, d.headRight ?? null, d.headPageId ?? null, d.showHead, d.cols, (d.out ?? []).map((x) => x.id)]);
 
   function editorIconHTML(sec, icon) {
     if (icon) return customGlyph(icon);
@@ -1313,6 +1352,7 @@
   }
 
   function closeEditor() {
+    if (ed && !ed.keep) { ed.draft = { ...ed.draft, out: [] }; syncOut(); } // ✕ — вынесенные пункты уходят из аккордеона
     closeSmeMore();
     closeItemWin();
     stopTitleEdit(false);
@@ -1335,10 +1375,12 @@
   // «С нуля» — тот же редактор, где есть только заголовок «Документы» (подменю из одного пункта в рантайме не показывается);
   // удалить и его — на белой карточке заглушка «+» (открывает меню «+»). Его ✓ не трогает «Документы» в аккордеоне. «Готовое подменю» — подменю как есть.
   // «Добавление колонок» — тот же редактор: заголовок «Документы» и 5 пунктов, ✓ аккордеон не трогает; «Линия у края» — новая колонка линией с точкой у края карточки
-  const editorOnly = () => ['submenu-editor', 'experiment'].includes(stage.dataset.scenario);
+  const editorOnly = () => ['submenu-editor', 'experiment', 'menu-setup'].includes(stage.dataset.scenario);
   const editorFromScratch = () => stage.dataset.scenario === 'submenu-editor' && stage.dataset.variant === 'scratch';
   const editorExperiment = () => stage.dataset.scenario === 'experiment';
-  const edgeColLine = () => editorExperiment() && stage.dataset.variant === 'line';
+  // «Настройка меню»: новая колонка — тоже линией у края
+  const menuSetup = () => stage.dataset.scenario === 'menu-setup';
+  const edgeColLine = () => (editorExperiment() && stage.dataset.variant === 'line') || menuSetup();
   const runtimePreview = $('#runtimePreview');
   function openEditorOnly() {
     // копия второго варианта «Добавления колонок» — только в нём: при переходе в другой сценарий с редактором её убираем
@@ -1351,6 +1393,14 @@
       ed.hist = [cloneDraft(ed.draft)];
       ed.base = cloneDraft(ed.draft);
       renderEditor();
+    } else if (menuSetup()) {
+      // «Настройка меню»: заголовок «Документы» и 5 пунктов, редактор — под подписью сценария
+      Object.assign(ed.draft, { showHead: true, cols: [ed.draft.cols[0].slice(0, 5)] });
+      ed.hist = [cloneDraft(ed.draft)];
+      ed.base = cloneDraft(ed.draft);
+      placeExp(editor, null);
+      renderEditor();
+      return;
     } else if (editorExperiment()) {
       if (!stage.dataset.variant) stage.dataset.variant = 'plus';
       Object.assign(ed.draft, { showHead: true, cols: [ed.draft.cols[0].slice(0, 5)] });
@@ -1376,7 +1426,7 @@
   const expOther = (v) => (v === 'line' ? 'plus' : 'line');
   const expInitial = () => ({ draft: cloneDraft(expBase), hist: [cloneDraft(expBase)], at: 0, folded: new Set() });
   function placeExp(node, v) {
-    const slot = $(`#editorPair .kind[data-v="${v}"]`);
+    const slot = v ? $(`#editorPair .kind[data-v="${v}"]`) : $('#menuSetup > .kind');
     node.style.left = $('.kind__label', slot).offsetLeft + 'px';
     node.style.top = slot.offsetTop + 32 + 'px';
   }
@@ -1476,43 +1526,87 @@
     const first = $('.mw-menu__item:not([style*="none"]) .ico24', menu);
     menu.style.left = Math.round(moreIco.left - (stageRect(first).left - stageRect(menu).left)) + 'px';
   }
-  function openSmeMore(btnMore) {
+  // «Настройка меню»: меню — от «⋮» в командах пункта, крестик меню ровно поверх «⋮» (как у пункта аккордеона)
+  let smeMoreKey = null;
+  function openSmeMore(btnMore, key = ed.selected) {
     closeItemWin();
     if (!plusMenu.hidden) closePlusMenu();
-    const key = ed.selected;
+    smeMoreKey = key;
     const isCol = key.startsWith('col:');
     const show = (sel, on) => { $(sel, smeMore).style.display = on ? '' : 'none'; };
     show('[data-act="replace"]', true);
     show('[data-act="settings"]', !isCol && itemSettingsOn()); // окно настроек пункта, как ⚙ тулбара
     show('.acc-more__move', !isCol && key !== 'head');
+    if (!isCol && key !== 'head') setMoveState(smeMore, (step) => canSmeMove(key, step));
+    $('.acc-more__out', smeMore).classList.toggle('is-disabled', editorOnly());
     smeMore.hidden = false;
     btnMore.classList.add('is-active');
-    placeTbMenu(smeMore, btnMore);
+    if (btnMore.classList.contains('ms-cmd')) {
+      btnMore.closest('.sme-w').classList.add('is-menu');
+      const r = stageRect(btnMore);
+      smeMore.style.left = Math.max(0, Math.round(r.left + r.width / 2 - smeMore.offsetWidth)) + 'px';
+      smeMore.style.top = Math.round(r.top + r.height / 2 - 8 - 14) + 'px';
+    } else placeTbMenu(smeMore, btnMore);
   }
   function closeSmeMore() {
     if (smeMore.hidden) return;
     smeMore.hidden = true;
-    $('.sme-tb__btn--more.is-active', smeCard)?.classList.remove('is-active');
+    $('.sme-tb__btn--more.is-active, .ms-cmd--dots.is-active', smeCard)?.classList.remove('is-active');
+    const w = $('.sme-w.is-menu', smeCard);
+    if (w) { w.classList.remove('is-menu'); if (!w.matches(':hover')) w.dispatchEvent(new Event('mouseleave')); }
   }
   $('#smeMoreClose').addEventListener('click', closeSmeMore);
-  stage.addEventListener('mousedown', (e) => { if (!smeMore.hidden && !e.target.closest('#smeMore, .sme-tb__btn--more')) closeSmeMore(); }, true);
+  stage.addEventListener('mousedown', (e) => { if (!smeMore.hidden && !e.target.closest('#smeMore, .sme-tb__btn--more, .ms-cmd--dots')) closeSmeMore(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !smeMore.hidden) { e.stopImmediatePropagation(); closeSmeMore(); } }, true);
   smeMore.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act || !ed?.selected) return;
-    const key = ed.selected;
+    if (!act || !ed || !smeMoreKey || moveOff(e)) return;
+    const key = smeMoreKey;
     closeSmeMore();
-    if (act === 'replace') openPlusMenu($('.is-selected .sme-tb__btn--replace', smeCard), key);
-    else if (act === 'settings') openItemWin(key);
-    else if (act === 'delete') deleteSelected();
+    if (act === 'replace') openPlusMenu(menuSetup() ? $(`.sme-w[data-key="${key}"] .ms-cmd--dots`, smeCard) : $('.is-selected .sme-tb__btn--replace', smeCard), key);
+    else if (act === 'settings') { if (menuSetup()) ed.selected = key; openItemWin(key); }
+    else if (act === 'delete') deleteKey(key);
     else if (act === 'up' || act === 'down') smeMoveStep(key, act === 'up' ? -1 : 1);
+    else if (act === 'out') smeOut(key);
   });
-  // «Переместить → Вверх / Вниз»: виджет меняется местами с соседом в своей колонке; закреплённый внизу остаётся последним
-  function smeMoveStep(key, step) {
+  // «Вынести из подменю»: пункт (с вложенными — они станут его подменю) уходит из черновика шагом с отменой
+  // и сразу виден разделом аккордеона под этим разделом; ✕ редактора или отмена шага убирают его из аккордеона
+  function smeOut(key) {
     const [ci, ii] = key.split(':').map(Number);
-    const col = ed.draft.cols[ci];
+    const draft = cloneDraft(ed.draft);
+    const col = draft.cols[ci];
+    const block = col.splice(ii, kidsOf(col, ii) + 1);
+    if (ci > 0 && !col.length) draft.cols.splice(ci, 1);
+    draft.out = [...(draft.out ?? []), outSection({ ...ed.sec, customIcon: ed.draft.icon }, block)];
+    commit(draft);
+  }
+  // вынесенные из черновика пункты — в аккордеоне (или в черновике редактора аккордеона, если открыт из него) под разделом
+  function syncOut() {
+    const want = ed.draft.out ?? [], shown = ed.shown ?? [];
+    if (want.length === shown.length && want.every((x, i) => x === shown[i])) return;
+    ed.shown = want;
+    const gone = new Set(shown.map((x) => x.id));
+    const put = (arr, items) => {
+      const d = arr.filter((x) => !gone.has(x.id));
+      const at = d.findIndex((x) => x.id === ed.sec.id);
+      if (at >= 0) d.splice(d[at].pinned ? at : at + 1, 0, ...items);
+      return d;
+    };
+    if (ae) { ae.draft = put(ae.draft, want.map(aeItem)); renderAe(); return; }
+    SECTIONS.splice(0, SECTIONS.length, ...put(SECTIONS, want));
+    if (gone.has(state.page.section) && !want.some((x) => x.id === state.page.section)) goPage(null, null);
+    renderAccordion();
+  }
+  // «Переместить → Вверх / Вниз»: виджет меняется местами с соседом в своей колонке; закреплённый внизу остаётся последним
+  function canSmeMove(key, step) {
+    const [ci, ii] = key.split(':').map(Number);
+    const col = ed.draft.cols[ci], j = ii + step;
+    return j >= 0 && j < col.length && !col[ii].pinned && !col[j].pinned;
+  }
+  function smeMoveStep(key, step) {
+    if (!canSmeMove(key, step)) return;
+    const [ci, ii] = key.split(':').map(Number);
     const j = ii + step;
-    if (j < 0 || j >= col.length || col[ii].pinned || col[j].pinned) return;
     moveWidget(key, { ci, at: step < 0 ? j : j + 1 }, true);
   }
 
@@ -1553,6 +1647,9 @@
 
   function renderEditor() {
     closeSmeMore(); // меню «⋯» — от тулбара, который сейчас перерисуется
+    // «Настройка меню»: виджет не выделяется — выделенным считается только пункт с открытым окном настроек
+    const ms = menuSetup();
+    if (ms) ed.selected = iw && !iw.ae ? iw.key : null;
     const { draft, selected } = ed;
     if (iw && iw.key !== selected) closeItemWin(); // окно настроек — только у выделенного виджета
     if (!smeTitle.classList.contains('is-editing')) smeTitle.textContent = draft.title;
@@ -1564,6 +1661,7 @@
     // правки реестра (двухколоночный, плюсы с меню «+», ховер только у виджета) — там же, где окно настроек пункта
     const registry = itemSettingsOn();
     smeCard.classList.toggle('is-registry', registry);
+    smeCard.classList.toggle('is-menu-setup', ms);
     // в реестре плюсы сверху и снизу выделенного виджета открывают меню «+», выбранная страница встаёт на место плюса
     // level — уровень виджета, у которого плюс: новый встаёт на том же уровне
     const mk = (side, ci, at, level = 1) => {
@@ -1571,14 +1669,47 @@
       if (registry) Object.assign(m.dataset, { col: ci, at, level });
       return m;
     };
+    // «Настройка меню»: линия с плюсом на границе под виджетом (и над первым пунктом колонки без заголовка); новый пункт встаёт сюда.
+    // Под свёрнутой группой — после её вложенных, 1-м уровнем; перед вложенным пунктом — тоже вложенным
+    let firstKey = null;
+    const gapMk = (ci, key, ii, kids) => {
+      const col = draft.cols[ci];
+      const top = key == null;
+      const m = el('span', 'sme-mk sme-mk--gap' + (top ? ' sme-mk--gap-top' : ''));
+      const folded = !top && kids && ed.folded.has(key === 'head' ? 'head' : col[ii]);
+      const at = top ? 0 : (key === 'head' ? 0 : ii + 1) + (folded ? kids : 0);
+      const level = !folded && col[at]?.level === 2 ? 2 : 1;
+      Object.assign(m.dataset, { col: ci, at, level });
+      const dot = el('span', 'sme-mk__dot');
+      dot.dataset.tip = 'Добавить пункт'; // добавляет только плюс — подсказка и курсор-рука тоже только у него
+      m.append(dot);
+      return m;
+    };
+    // команды по ховеру — как у пункта аккордеона в режиме чтения: «Удалить» и «⋮», появляются после задержки.
+    // Сами команды — иконки-ссылки ui-kit (button: вид link, стиль label, кнопка-иконка размера m — 24, иконка 16)
+    const cmdBtn = (cls, ch, label) =>
+      `<button class="btn btn--link ${cls.includes('btn--style-') ? '' : 'btn--style-label '}btn--icon btn--size-m ms-cmd ${cls}" type="button" aria-label="${label}"><span class="btn__icon">${ch}</span></button>`;
+    const cmdsMk = () => el('span', 'ms-cmds', cmdBtn('btn--style-danger ms-cmd--del', '&#xEB72;', 'Удалить') + cmdBtn('ms-cmd--dots', '&#xE9D9;', 'Ещё'));
+    const hoverCmds = (w) => {
+      let timer = 0;
+      w.addEventListener('mouseenter', () => { timer = setTimeout(() => w.classList.add('is-delay'), COMMANDS_DELAY); });
+      w.addEventListener('mouseleave', () => {
+        if (w.classList.contains('is-menu')) return; // пока открыто меню «⋮», команды видны
+        clearTimeout(timer);
+        w.classList.remove('is-delay');
+      });
+    };
     // у пункта с вложенными — стрелка (cbuc-icons: ⌄ E9AA — раскрыт, › E9AB — свёрнут), клик сворачивает / разворачивает вложенные
     const widget = (key, title, sub, right, ci, ii, kids = 0, it = 'head') => {
-      const w = el('div', 'sme-w' + (sub ? ' sme-w--sub' : '') + (key === selected ? ' is-selected' : ''));
+      const w = el('div', 'sme-w' + (sub ? ' sme-w--sub' : '') + (key === selected && !ms ? ' is-selected' : ''));
       w.dataset.key = key;
       const text = el('span', 'sme-w__text', title);
       // нижний плюс пункта с вложенными — под всей группой: новый пункт того же уровня не забирает чужие вложенные
       const lvl = sub ? 2 : 1;
-      w.append(text, mk('top', ci, ii, lvl), mk('bottom', ci, (key === 'head' ? 0 : ii + 1) + kids, lvl));
+      if (ms) {
+        w.append(text, gapMk(ci, key, ii, kids), cmdsMk());
+        if (key === firstKey) w.append(gapMk(ci, null, -1, 0));
+      } else w.append(text, mk('top', ci, ii, lvl), mk('bottom', ci, (key === 'head' ? 0 : ii + 1) + kids, lvl));
       let after = text;
       if (kids) {
         const open = !ed.folded.has(it);
@@ -1588,12 +1719,14 @@
       }
       // где есть окно настроек пункта, у виджета виден элемент справа из него
       if (itemSettingsOn() && right) after.insertAdjacentHTML('afterend', rightHTML(right));
-      if (key === selected) w.append(toolbar());
+      if (key === selected && !ms) w.append(toolbar());
+      if (ms) hoverCmds(w);
       return w;
     };
     draft.cols.forEach((col, ci) => {
       const l = el('div', 'sme-list');
       const head = ci === 0 && draft.head != null && draft.showHead;
+      firstKey = !head && col.length ? `${ci}:0` : null;
       if (head) l.append(widget('head', draft.head, false, draft.headRight, ci, 0, headKids(col)));
       // вложенные свёрнутой группы скрыты (в DOM остаются — перетаскиваются вместе с пунктом)
       let fold = head && ed.folded.has('head');
@@ -1649,6 +1782,7 @@
   const runtimeAcc = $('#runtimeAcc');
   function renderRuntime(draft = ed.draft) {
     if (editorExperiment()) { renderExpRuntime(stage.dataset.variant, draft); return; }
+    if (menuSetup()) { renderExpRuntime(null, draft); return; }
     const { sec } = ed;
     const view = { ...sec, title: draft.title, customIcon: draft.icon,
       submenu: { ...sec.submenu, head: draft.head ?? sec.submenu.head, headRight: draft.headRight ?? undefined, cols: draft.cols } };
@@ -1673,7 +1807,7 @@
   // «Добавление колонок»: рантайм подменю — под редактором своего варианта (в 40 под окном), с каждой правкой.
   // Под копией неактивного варианта — его рантайм на момент переключения.
   function renderExpRuntime(v, draft) {
-    const rt = $(`#editorPair .kind[data-v="${v}"] .exp-rt`);
+    const rt = v ? $(`#editorPair .kind[data-v="${v}"] .exp-rt`) : $('#menuSetup .exp-rt');
     if (!rt) return;
     const { box, count } = runtimeSubmenu(draft);
     rt.hidden = count < 2;
@@ -1713,6 +1847,7 @@
     ed.at = ed.hist.length - 1;
     ed.draft = draft;
     ed.selected = null;
+    syncOut();
     renderEditor();
   }
 
@@ -1722,6 +1857,7 @@
     ed.at = at;
     ed.draft = cloneDraft(ed.hist[at]);
     ed.selected = null;
+    syncOut();
     renderEditor();
   }
 
@@ -1731,9 +1867,10 @@
     renderEditor();
   }
 
-  function deleteSelected() {
-    const key = ed.selected;
+  function deleteSelected() { deleteKey(ed.selected); }
+  function deleteKey(key) {
     if (!key) return;
+    if (iw && !iw.ae) closeItemWin();
     const draft = cloneDraft(ed.draft);
     if (key === 'head') draft.showHead = false;
     else if (key.startsWith('col:')) draft.cols.splice(+key.slice(4), 1); // пустая колонка
@@ -1747,8 +1884,9 @@
 
   // Применение черновика: аккордеон и подменю раздела перерисовываются с новым названием и списком.
   function saveEditor() {
-    if (editorFromScratch() || editorExperiment()) { closeEditor(); return; }
+    if (editorFromScratch() || editorExperiment() || menuSetup()) { closeEditor(); return; }
     const { sec, draft } = ed;
+    ed.keep = true; // вынесенные из подменю пункты остаются в аккордеоне
     // Открыт из редактора аккордеона: одним шагом в его черновик, применится (или отменится) вместе с ним
     if (ae) {
       const changed = draftKey(draft) !== draftKey(ed.hist[0]);
@@ -1819,6 +1957,7 @@
   // Клик по виджету выделяет его, клик мимо (в окне или за ним) — снимает выделение.
   editor.addEventListener('mousedown', (e) => {
     if (!ed || e.target.closest('.sme-mk')) return;
+    if (e.target.closest('.ms-cmd')) { e.preventDefault(); return; } // «Настройка меню»: команды пункта — по клику
     const fold = e.target.closest('.sme-w__fold');
     if (fold) {
       e.preventDefault();
@@ -1861,6 +2000,13 @@
       select(w.dataset.key);
       closeItemWin();
       startItemEdit($(`.sme-w[data-key="${w.dataset.key}"]`, smeCard), e.clientX, e.clientY);
+      return;
+    }
+    // «Настройка меню»: пункт не выделяется — нажатие только начинает перетаскивание
+    if (w && menuSetup() && e.detail === 1) {
+      e.preventDefault();
+      if (smeTitle.classList.contains('is-editing')) smeTitle.blur();
+      smeDrag(e, w.dataset.key, false);
       return;
     }
     // нажатие на виджет выделяет его; протяжка — перетаскивание, повторный клик по выделенному — переименование (каретка, тулбар тот же)
@@ -2763,6 +2909,18 @@
   const accAddItems = () => stage.dataset.scenario === 'demo';
   const ADDED_ICON = ICON_GROUPS[0].icons[0]; // иконка нового пункта — первая из выбора иконок (меняется в редакторе)
   let addedCount = 0;
+  // Раздел из пункта подменю («Вынести из подменю»): название, счётчик и страница пункта, вложенные — его подменю первым уровнем.
+  // Иконка — как у исходного раздела (у фото и календаря — иконка нового пункта).
+  function outSection(src, [it, ...kids]) {
+    const id = 'added-' + ++addedCount;
+    const customIcon = src.customIcon ?? (src.photo || src.calendar ? ADDED_ICON : null);
+    const cols = [kids.map(({ pinned, ...x }) => ({ ...x, level: 1 }))];
+    const sec = { id, title: it.title, short: it.title, added: true, icon: src.icon, customIcon, ...(it.pageId && { pageId: it.pageId }),
+      submenu: { head: it.title, ...(it.right && { headRight: it.right }), cols } };
+    PRISTINE[id] = { title: it.title, short: it.title, icon: customIcon, head: it.title, headRight: it.right ?? null, headPageId: null, showHead: true, cols: cols.map((c) => c.slice()) };
+    ALL_SECTIONS[id] = sec;
+    return sec;
+  }
   function addAccItem(title) {
     const id = 'added-' + ++addedCount;
     const sec = { id, title, short: title, added: true, customIcon: ADDED_ICON, submenu: { head: title, cols: [[]] } };
@@ -2925,6 +3083,7 @@
     closeIwMenu();
     closeAeItemWin();
     btnMore = $('.ae-w.is-selected .sme-tb__btn--more', aeList) ?? btnMore; // тулбар мог перерисоваться
+    setMoveState(aeMore, (step) => canAeMove(ae.selected, step));
     aeMore.hidden = false;
     btnMore.classList.add('is-active');
     placeTbMenu(aeMore, btnMore);
@@ -2939,7 +3098,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aeMoreOpen()) closeAeMore(); });
   aeMore.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act || !ae?.selected) return;
+    if (!act || !ae?.selected || moveOff(e)) return;
     const id = ae.selected;
     closeAeMore();
     if (act === 'replace') openPlusMenu($('.ae-w.is-selected .sme-tb__btn--replace', aeList), id);
@@ -2950,10 +3109,14 @@
   });
 
   // «Переместить → Вверх / Вниз»: пункт меняется местами с соседом; закреплённый снизу остаётся последним
+  function canAeMove(id, step) {
+    const i = ae.draft.findIndex((it) => it.id === id), j = i + step;
+    return i >= 0 && j >= 0 && j < ae.draft.length && !ae.draft[i].pinned && !ae.draft[j].pinned;
+  }
   function aeMove(id, step) {
+    if (!canAeMove(id, step)) return;
     const draft = ae.draft.slice();
     const i = draft.findIndex((it) => it.id === id), j = i + step;
-    if (j < 0 || j >= draft.length || draft[i].pinned || draft[j].pinned) return;
     [draft[i], draft[j]] = [draft[j], draft[i]];
     aeCommit(draft, id);
   }
@@ -3266,7 +3429,7 @@
   const IW_SHOWS = [['both', 'Новые и общие события'], ['new', 'Только новые события'], ['total', 'Общее количество событий']];
   const IW_DEMO = { accent: '3', count: '12' }; // демо-цифры счётчика, если своих у пункта нет
   // окно — в «Общем демо» и в «Подменю → Редактор»
-  function itemSettingsOn() { return ['demo', 'submenu-editor', 'experiment'].includes(stage.dataset.scenario); }
+  function itemSettingsOn() { return ['demo', 'submenu-editor', 'experiment', 'menu-setup'].includes(stage.dataset.scenario); }
 
   // Элемент справа пункта ⇄ настройки окна
   function iwFromRight(r) {
@@ -3585,7 +3748,7 @@
       if (w && acc) owner = $(`.ae-w[data-id="${w.dataset.id}"] > .${m}`, aeList);
       else if (w) owner = $(`.sme-w[data-key="${w.dataset.key}"] > .${m}`, smeCard);
       else if (li >= 0) owner = smeCard.children[li];
-      else if (replace) owner = $('.is-selected .sme-tb__btn--replace', smeCard);
+      else if (replace) owner = $('.is-selected .sme-tb__btn--replace', smeCard) ?? $(`.sme-w[data-key="${replace}"] .ms-cmd--dots`, smeCard);
     }
     if (owner !== accPlus) stopTitleEdit(true);
     plusOwner = owner;
@@ -3612,8 +3775,19 @@
 
   smePlus.addEventListener('click', () => (plusMenu.hidden ? openPlusMenu(smePlus) : closePlusMenu()));
   accPlus.addEventListener('click', () => (plusMenu.hidden ? openPlusMenu(accPlus) : closePlusMenu()));
+  // «Настройка меню»: команды пункта по ховеру — «Удалить» и «⋮» (меню команд пункта)
+  smeCard.addEventListener('click', (e) => {
+    const cmd = e.target.closest('.ms-cmd');
+    if (!cmd || !ed) return;
+    const key = cmd.closest('.sme-w').dataset.key;
+    if (cmd.classList.contains('ms-cmd--del')) { closeSmeMore(); deleteKey(key); return; }
+    if (!smeMore.hidden && smeMoreKey === key) { closeSmeMore(); return; }
+    closeSmeMore();
+    openSmeMore(cmd, key);
+  });
   smeCard.addEventListener('click', (e) => {
     const m = e.target.closest('.sme-mk') ?? (e.target.closest('.sme-empty__btn') && e.target.closest('.sme-list.is-empty'));
+    if (m?.classList.contains('sme-mk--gap') && !e.target.closest('.sme-mk__dot')) return; // «Настройка меню»: пункт добавляет только плюс, не вся линия
     if (!m || (m.dataset.at == null && !m.dataset.newcol)) return; // вне реестра плюсы пока ничего не добавляют
     const again = !plusMenu.hidden && plusOwner === m;
     if (!plusMenu.hidden) closePlusMenu();
@@ -4251,10 +4425,12 @@
     undoBtn.disabled = histAt === 0;
     redoBtn.disabled = histAt === hist.length - 1;
   }
-  // Есть несохранённые правки: снимок отличается от начала истории (недописанный ввод — сначала записать).
+  // Аккордеон — сквозная настройка, не правка страницы: снимок страницы с разделами из другого снимка
+  const withSections = (snap, from) => JSON.stringify({ ...JSON.parse(snap), sections: JSON.parse(from).sections });
+  // Есть несохранённые правки страницы: снимок отличается от начала истории без учёта аккордеона (недописанный ввод — сначала записать).
   function pageDirty() {
     record();
-    return snapshot() !== hist[0];
+    return withSections(snapshot(), hist[0]) !== hist[0];
   }
   function resetHistory() {
     hist = [snapshot()];
