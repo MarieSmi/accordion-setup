@@ -983,6 +983,37 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 /* «Добавление колонок»: два варианта по половинам сцены, подпись и редактор под ней — в 200 от левого края половины */
 .editor-pair > .kind { padding-left: 200px; }
 .menu-setup > .kind { padding-left: 600px; } /* «Настройка меню»: один редактор — ближе к середине сцены */
+/* «Настройка меню»: слева от редактора — аккордеон сцены (app.js переносит #accordion в слот и ставит слот по редактору):
+   высота по содержимому, шапка — статика, кнопки «Настроить» внизу нет */
+.ms-acc { position: absolute; z-index: 1; flex: none; }
+.ms-acc .accordion { position: relative; left: auto; top: auto; bottom: auto; width: 220px; padding-bottom: 4px; border-radius: 8px; }
+.ms-acc .acc-header { pointer-events: none; }
+.ms-acc .acc-setup { display: none; }
+.ms-acc .acc-list { position: relative; }
+#menuSetup .exp-rt { display: none !important; } /* «Настройка меню»: рантайма подменю под редактором нет */
+.stage[data-scenario="menu-setup"] #accMore { z-index: 48; } /* меню «⋮» раздела — поверх фона сценария */
+/* в меню «⋮» раздела: «Заменить» — только в «Настройке меню», «Переименовать» — везде, кроме неё */
+.stage:not([data-scenario="menu-setup"]) #accMore .acc-more__ms, .stage[data-scenario="menu-setup"] #accMore .acc-more__demo { display: none; }
+.accordion.is-menu-setup .acc-item__btn { cursor: pointer; } /* разделы перетаскиваются — курсор-рука, как в редакторе */
+/* линия с плюсом между разделами — как между пунктами редактора: зона 14 на границе, линия на ширину раздела (8 от краёв подложки),
+   появляется после 300 мс у границы; пока курсор на линии, раздел без подложки и команд */
+.acc-gap {
+  position: absolute; left: 12px; right: 12px; bottom: -7px; height: 14px; z-index: 3;
+  display: flex; align-items: center; justify-content: center; opacity: 0;
+}
+.acc-gap--top { top: -7px; bottom: auto; }
+.acc-gap::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--hair, 1px); transform: translateY(-50%); background: var(--info-border-soft); pointer-events: none; }
+.acc-gap > .sme-mk__dot { cursor: pointer; }
+.acc-gap:hover { opacity: 1; transition: opacity .12s .3s; }
+.acc-gap.is-active { opacity: 1; }
+.acc-item:has(> .acc-gap:hover) .acc-item__btn { background: none; }
+.acc-item:has(> .acc-gap:hover) .acc-cmds { opacity: 0; pointer-events: none; }
+/* перетаскивание: раздел на месте бледный, копия за курсором, без подложек, команд и линий с плюсом */
+.accordion.is-dragging .acc-item__btn { background: none !important; }
+.accordion.is-dragging :is(.acc-cmds, .acc-gap) { display: none; }
+.accordion.is-dragging .acc-item.is-ghost { opacity: .4; }
+.acc-item--copy { position: absolute; z-index: 5; opacity: .75; pointer-events: none; padding: 0; }
+.acc-item--copy .acc-item__btn { background: var(--acc-item-hover) !important; }
 .exp-rt__preview .submenu { width: max-content; } /* рантайм подменю — по содержимому, а не на всю половину сцены */
 /* неживая копия редактора на месте неактивного варианта: курсор на ней делает её живой (app.js) */
 .sme-ghost .sme-tb, .sme-ghost [data-tip]::after { display: none; }
@@ -1340,6 +1371,8 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 /* «Настройка меню» (эксперимент): виджет не выделяется и рамкой по ховеру не обводится — только подложка;
    команды «Удалить» и «⋮» по ховеру — как у пункта аккордеона в режиме чтения (после задержки, подложка до правого края) */
 .sme-card.is-menu-setup .sme-w, .sme-card.is-menu-setup .sme-w:hover { border-color: transparent; }
+/* пункты можно менять местами перетаскиванием — курсор-рука, как у кликабельного; заголовок подменю не перетаскивается */
+.sme-card.is-menu-setup .sme-w:not([data-key="head"]) { cursor: pointer; }
 .sme-card.is-menu-setup:not(.is-dragging) .sme-w:hover:not(:has(> .sme-mk--gap:hover)), .sme-card.is-menu-setup .sme-w.is-menu { background: var(--menu-item-hover); }
 /* при перетаскивании подложки нет: пункт, в который ляжет виджет, — только пунктирная обводка */
 .ms-cmds {
@@ -1363,7 +1396,9 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 }
 .sme-card.is-menu-setup .sme-mk--gap > .sme-mk__dot { cursor: pointer; }
 .sme-card.is-menu-setup .sme-mk--gap-top { top: -7px; bottom: auto; }
-.sme-card.is-menu-setup .sme-mk--gap:is(:hover, .is-active) { opacity: 1; }
+/* линия появляется не сразу: курсор задержался на границе пунктов 300 мс (пролёт мимо её не показывает); уходит сразу */
+.sme-card.is-menu-setup .sme-mk--gap:hover { opacity: 1; transition: opacity .12s .3s; }
+.sme-card.is-menu-setup .sme-mk--gap.is-active { opacity: 1; }
 .sme-card.is-menu-setup .sme-mk--gap::after { display: none; }
 /* линия — во всю ширину пункта с отступом 8 с каждой стороны; толщина --hair (не тоньше экранного пикселя): 1px фоном
    в уменьшенной сцене местами пропадает */

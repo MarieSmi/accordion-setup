@@ -628,8 +628,10 @@
            «Переместить» — по ховеру подменю «Вверх / Вниз / В другой раздел» (19404:32415): «Вверх» / «Вниз» двигают пункт, «В другой раздел» — только ховер -->
       <div class="mw-menu acc-more" id="accMore" hidden>
         <div class="mw-menu__list">
+          <!-- «Заменить» — только в «Настройке меню» (там же нет «Переименовать»): меню «+», страница встаёт на место раздела -->
+          <button class="mw-menu__item acc-more__item acc-more__ms" type="button" data-act="replace"><span class="ico24 acc-more__ico16">&#xEBD1;</span><span class="mw-menu__text">Заменить</span></button>
           <button class="mw-menu__item acc-more__item" type="button" data-act="edit"><span class="ico24">&#xE660;</span><span class="mw-menu__text">Настроить подменю</span></button>
-          <button class="mw-menu__item acc-more__item" type="button" data-act="rename"><span class="ico24">&#xE698;</span><span class="mw-menu__text">Переименовать</span></button>
+          <button class="mw-menu__item acc-more__item acc-more__demo" type="button" data-act="rename"><span class="ico24">&#xE698;</span><span class="mw-menu__text">Переименовать</span></button>
           <div class="mw-menu__item acc-more__item acc-more__move"><span class="ico24">&#xE63F;</span><span class="mw-menu__text">Переместить</span><span class="acc-more__arrow"><span class="ico">&#xE9AB;</span></span>
             <div class="acc-more__sub">
               <div class="mw-menu__item acc-more__item" data-act="up"><span class="ico24">&#xE672;</span><span class="mw-menu__text">Вверх</span></div>
@@ -1124,6 +1126,8 @@
       <div class="kinds editor-only editor-pair menu-setup" id="menuSetup">
         <div class="kind"><div class="kind__label">Настройка меню</div>
           <div class="kind exp-rt" hidden><div class="kind__label">Рантайм — подменю</div><div class="exp-rt__preview"></div></div></div>
+        <!-- слева от редактора — сам аккордеон сцены (app.js переносит #accordion сюда на время сценария) -->
+        <div class="ms-acc" id="msAccSlot"></div>
       </div>
     </div>
   </div>
