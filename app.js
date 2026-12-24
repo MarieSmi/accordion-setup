@@ -71,7 +71,7 @@
         [sub('Обращения'), sub('Список', 2), sub('Клиенты', 2), sub('По видам', 2), sub('Инциденты')],
       ] } },
     { id: 'calendar', title: 'Календарь', short: 'Кален-рь', calendar: true,
-      submenu: { cols: [[sub('Ежедневник'), sub('Планировщик'), sub('Табель'), sub('Встречи'), sub('Куда уходит время'), sub('Помещения')]] } },
+      submenu: { cols: [[sub('Ежедневник'), sub('Планировщик'), sub('Табель'), sub('Встречи'), sub('Куда уходит время'), sub('Помещения'), { ...sub('Календарь'), widget: 'calendar' }]] } },
     { id: 'profile', title: 'Сдобников С.В.', short: 'Сдобников', photo: 'assets/img/avatar-sdobnikov.png',
       submenu: { cols: [[sub('Инструкции'), sub('Зарплата'), sub('KPI'), sub('OKR'), sub('Мотивация'), sub('Мои планы'),
         sub('Документы'), sub('Настройки')]] } },
@@ -161,9 +161,9 @@
       // «Эксперимент» — пробные варианты редактора подменю:
       // «Добавление колонок» — на одном экране два редактора подменю из 5 пунктов: плюсы по краям карточки, как в «Общем демо», и тонкая линия с точкой у края;
       // «Настройка меню» — один редактор: виджеты не выделяются; по ховеру пункта «Удалить» и «⋮», между пунктами — линия с плюсом
-      { group: 'Эксперимент', items: [
+      { group: 'Эксперименты', items: [
+        { id: 'separate', title: 'Пункты отдельно' },
         { id: 'experiment', title: 'Добавление колонок' },
-        { id: 'menu-setup', title: 'Настройка меню' },
       ] },
       // «Добавление вкладки» пока скрыто (сценарии готовы) — вернуть: убрать hidden
       { group: 'Добавление вкладки', hidden: true, items: [
@@ -182,12 +182,12 @@
     ],
     team: [
       { label: 'Design', name: 'Смирнова Мария', links: [
-        { title: 'Описание', href: 'https://project.sbis.ru/shared/disk/b5420018-3bcf-4a21-943d-7e19e3e7273a' },
+        { title: 'Концептуальное описание', href: 'https://online.saby.ru/shared/disk/b88456c9-6600-4bc8-b922-ebaaf07a930a' },
         { title: 'Разработка макета', href: 'https://online.sbis.ru/opendoc.html?guid=01a0b8a6-0896-7495-b6ef-bb87253c728a&client=3' },
       ] },
       { label: 'Develop', name: 'Герасимов Александр' },
     ],
-    value: { scenario: stage.dataset.scenario },
+    value: { scenario: stage.dataset.scenario, variant: stage.dataset.variant },
     // --hair — линия поля не тоньше экранного пикселя: рамка округляется до пикселей до масштаба сцены,
     // и в уменьшенной сцене 1px линии становится тоньше пикселя и местами пропадает
     onScale: (s) => { scale = s; stage.style.setProperty('--hair', Math.ceil(1 / s) / devicePixelRatio + 'px'); },
@@ -200,6 +200,7 @@
       if (variant) stage.dataset.variant = variant;
       else delete stage.dataset.variant;
       // смена сценария закрывает все окна и меню на сцене
+    closeWidgetPanel();
       closeOtherWindows();
       closePopups();
       closePlusMenu();
@@ -210,7 +211,7 @@
       closeSubmenu();
       // каждый сценарий начинается с исходных вкладок; в «Добавлении вкладки» — одна «Главный», виджета вкладок нет
       closeTabsWin();
-      selectTabs(false);
+      closeTabMenus();
       resetTabs(scenario.startsWith('tab-'));
       removeAddedSections(); // пункты, добавленные «+» шапки аккордеона, живут только в своём сценарии
       resetHistory(); // смена сценария — не правка: история начинается заново
@@ -470,7 +471,7 @@
   // клик по пункту аккордеона сразу ведёт на страницу раздела.
   function hasMenu(sec) {
     if (!sec.submenu) return false;
-    if (sec.calendar) return true;
+    if (sec.submenu.cols.some(col => col.some(it => it.widget === 'calendar'))) return true;
     const head = !sec.submenu.noHead && !sec.submenu.headLabel ? 1 : 0;
     return head + sec.submenu.cols.reduce((n, c) => n + c.length, 0) >= 2;
   }
@@ -509,6 +510,7 @@
     sec.submenu.cols.forEach((col, ci) => {
       const c = el('div', 'submenu__col');
       col.forEach((it, ii) => {
+        if (it.widget === 'calendar') { c.insertAdjacentHTML('beforeend', calendarWidgetHTML()); return; }
         const key = `${ci}:${ii}`;
         const b = el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it));
         b.type = 'button';
@@ -519,7 +521,6 @@
       cols.append(c);
     });
     panel.append(cols);
-    if (sec.calendar) panel.insertAdjacentHTML('beforeend', calendarWidgetHTML());
     box.append(panel);
 
     // Плавающие кнопки: ✎ — у всех подменю; ✕ — только когда подменю открыто по клику (по наведению оно закрывается само).
@@ -583,11 +584,13 @@
     const cols = el('div', 'submenu__cols');
     for (const col of sec.submenu.cols) {
       const c = el('div', 'submenu__col');
-      for (const it of col) c.append(el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it)));
+      for (const it of col) {
+        if (it.widget === 'calendar') c.insertAdjacentHTML('beforeend', calendarWidgetHTML());
+        else c.append(el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it)));
+      }
       cols.append(c);
     }
     panel.append(cols);
-    if (sec.calendar) panel.insertAdjacentHTML('beforeend', calendarWidgetHTML());
     box.append(panel);
     const kind = el('div', 'kind', `<div class="kind__label">${label}</div>`);
     kind.append(box);
@@ -813,6 +816,8 @@
     closeBgWin();
     if (tw) closeTabsWin();
     closeLangMenu();
+    closePublishMenu();
+    closeResetMenu();
     closeItemWin();
   }
 
@@ -977,6 +982,46 @@
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !langMenu.hidden) closeLangMenu(); });
 
+  // Меню публикации в шапке конструктора.
+  function bindToolbarMenu(button, menu) {
+    function close() {
+      menu.hidden = true;
+      button.classList.remove('is-active');
+      button.setAttribute('aria-expanded', 'false');
+    }
+
+    button.addEventListener('click', () => {
+      if (!menu.hidden) { close(); return; }
+      closeOtherWindows();
+      closeRpMore();
+      menu.hidden = false;
+      button.classList.add('is-active');
+      button.setAttribute('aria-expanded', 'true');
+      const anchor = stageRect(button);
+      const panel = stageRect(menu);
+      const cross = stageRect(menu.querySelector('.icon-menu__close'));
+      menu.style.left = Math.round(anchor.left + anchor.width / 2 - (cross.left - panel.left + cross.width / 2)) + 'px';
+      menu.style.top = Math.round(anchor.top + anchor.height / 2 - (cross.top - panel.top + cross.height / 2)) + 'px';
+    });
+    menu.addEventListener('click', (e) => {
+      if (!e.target.closest('button')) return;
+      close();
+      button.focus();
+    });
+    stage.addEventListener('mousedown', (e) => {
+      if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || menu.hidden) return;
+      close();
+      button.focus();
+    });
+    return close;
+  }
+
+  const closePublishMenu = bindToolbarMenu($('#publishBtn'), $('#publishMenu'));
+  const closeResetMenu = bindToolbarMenu($('#resetBtn'), $('#resetMenu'));
+
   // ---------- Окно «Логотип» ----------
   // Логотип — иконка вместо птички в шапке аккордеона. «Загрузка» подставляет случайную иконку из набора.
   const LOGOS = ['leaf', 'sun', 'drop', 'hex', 'star'].map((n) => `assets/img/logos/${n}.svg`);
@@ -1030,6 +1075,7 @@
   const rpBtn = (name) => $(`.rp-btn[data-rp="${name}"]`);
 
   function openRp(name) {
+    if (ed || ae) return;
     const win = $('#rp-' + name);
     closeRp();
     if (!win) return;
@@ -1082,9 +1128,9 @@
   // Карточки на картинке превью (координаты из макета 16041:48565): [x, y, ширина, высота, большая — с «+»].
   // Виджета «Вкладки» в магазине нет: вкладки добавляются только по «+» в тулбаре.
   const SHOP_WIDGETS = [
-    [12, 35, 75.5, 32], [95.5, 35, 75.5, 32], [179, 35, 75.5, 32], [262.5, 35, 75.5, 32], // секции
-    [12, 154, 326, 50, true], [12, 279, 326, 202, true], [12, 541, 326, 50, true], // наценка, номенклатура, остаток
-    [12, 666, 326, 202, true], // отчеты
+    [12, 35, 75.5, 40], [95.5, 35, 75.5, 40], [179, 35, 75.5, 40], [262.5, 35, 75.5, 40], // секции
+    [12, 162, 326, 50, true], [12, 287, 326, 202, true], [12, 549, 326, 50, true], // наценка, номенклатура, остаток
+    [12, 674, 326, 202, true], // отчеты
   ];
   $('#rpShopPv').insertAdjacentHTML('beforeend', SHOP_WIDGETS.map(([x, y, w, h, big]) =>
     `<div class="rp-wz" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${big ? '<span class="ico24 rp-wz__plus">&#xEAE9;</span>' : ''}</div>`).join(''));
@@ -1154,8 +1200,20 @@
   // У второй строки (выбранный пункт подменю) то же меню, действия — с этим пунктом подменю.
   const accMore = $('#accMore');
   // «Вверх» / «Вниз» в подменю «Переместить»: у крайнего в эту сторону (или упирающегося в закреплённый) — неактивны
-  function setMoveState(menu, can) {
-    for (const act of ['up', 'down']) $(`[data-act="${act}"]`, menu).classList.toggle('is-disabled', !can(act === 'up' ? -1 : 1));
+  for (const move of stage.querySelectorAll('.acc-more__move')) {
+    move.addEventListener('mouseenter', () => {
+      const sub = $('.acc-more__sub', move);
+      const r = stageRect(move);
+      const right = stage.clientWidth - r.left - r.width;
+      move.classList.toggle('opens-left', right < sub.offsetWidth + 8 && r.left > right);
+    });
+  }
+  function setMoveState(menu, can, canMoveOut = false) {
+    const up = can(-1), down = can(1);
+    $('[data-act="up"]', menu).classList.toggle('is-disabled', !up);
+    $('[data-act="down"]', menu).classList.toggle('is-disabled', !down);
+    const active = up || down || canMoveOut;
+    $('.acc-more__move', menu).style.display = active ? '' : 'none';
   }
   const moveOff = (e) => !!e.target.closest('[data-act].is-disabled');
   let am = null; // { id, sub, li }
@@ -1169,10 +1227,10 @@
     const li = cmd.closest('.acc-item');
     am = { id, sub, li };
     li.classList.add('is-menu');
-    setMoveState(accMore, (step) => canMoveAcc(id, sub, step));
     const out = $('.acc-more__out', accMore);
     if (sub) out.dataset.act = 'out'; else delete out.dataset.act;
     $('.mw-menu__text', out).textContent = sub ? 'Вынести из подменю' : 'В другой раздел';
+    setMoveState(accMore, (step) => canMoveAcc(id, sub, step), !!sub);
     accMore.hidden = false;
     const r = stageRect(cmd);
     // у левого края сцены меню не помещается целиком — прижимается к краю (крестик тогда правее «⋮»)
@@ -1355,7 +1413,44 @@
     head: sec.submenu.headLabel ? null : sec.submenu.head ?? sec.title,
     headRight: sec.submenu.headRight ?? null, headPageId: sec.submenu.headPageId ?? null, showHead: !sec.submenu.noHead, cols: sec.submenu.cols,
   });
+  const separateItems = () => stage.dataset.scenario === 'separate' || editorExperiment();
+  const navList = items => ({ widget: 'navigation', title: 'Список пунктов навигации', level: 1, items });
+  const navAt = key => {
+    const [c, i] = key.split(':').map(Number);
+    return ed.draft.cols[c]?.[i]?.items;
+  };
+  // В редакторе перемещаем списки целиком. В рантайме остаются обычные строки и ключи страниц.
+  function editorDraft(source) {
+    const d = cloneDraft(source);
+    if (separateItems()) return d;
+    if (d.showHead && d.head != null) {
+      d.cols[0].unshift({ ...sub(d.head, 1, d.headRight), navHead: true, pageId: d.headPageId });
+    }
+    d.showHead = false;
+    d.cols = d.cols.map(col => {
+      const blocks = [];
+      for (const row of col) {
+        if (row.widget) blocks.push(row);
+        else if (blocks.at(-1)?.items && !row.listStart) blocks.at(-1).items.push(row);
+        else blocks.push(navList([row]));
+      }
+      return blocks;
+    });
+    return d;
+  }
+  function runtimeDraft(source) {
+    const d = cloneDraft(source);
+    d.cols = d.cols.map(col => col.flatMap(block => block.items
+      ? block.items.map(({ listStart, ...row }, i) => i === 0 && !row.navHead ? { ...row, listStart: true } : row)
+      : [block]));
+    if (d.cols[0]?.[0]?.navHead) {
+      const row = d.cols[0].shift();
+      Object.assign(d, { showHead: true, head: row.title, headRight: row.right, headPageId: row.pageId });
+    }
+    return d;
+  }
   function openEditor(id) {
+    closeRp();
     // из редактора аккордеона пункт может быть ещё только в его черновике: название, иконка и уже настроенное подменю — оттуда
     const sec = SECTIONS.find((s) => s.id === id) ?? ALL_SECTIONS[id];
     const aeIt = ae?.draft.find((it) => it.id === id);
@@ -1364,12 +1459,12 @@
     cancelLeave();
     setPanelOpen(false);
     const sub = aeIt?.sub ?? subDraftOf(sec);
-    const draft = {
+    const draft = editorDraft({
       title: aeIt?.title ?? sec.title, icon: aeIt ? aeIt.icon : sec.customIcon ?? null,
-      ...sub, cols: sub.cols.map((c) => c.slice()),
-    };
+      ...sub,
+    });
     // folded — свёрнутые в редакторе группы (пункт или 'head'): вид редактора, не черновик — в историю не идёт
-    ed = { sec, draft, hist: [cloneDraft(draft)], at: 0, selected: null, base: PRISTINE[id], folded: new Set() }; // base — к чему возвращает «Вернуть исходное»
+    ed = { sec, draft, hist: [cloneDraft(draft)], at: 0, selected: null, base: editorDraft(PRISTINE[id]), folded: new Set() }; // base — к чему возвращает «Вернуть исходное»
     smeConfirm.hidden = true;
     renderEditor();
     shield.hidden = false;
@@ -1387,6 +1482,7 @@
   }
 
   function closeEditor() {
+    closeWidgetPanel();
     if (ed && !ed.keep) { ed.draft = { ...ed.draft, out: [] }; syncOut(); } // ✕ — вынесенные пункты уходят из аккордеона
     closeSmeMore();
     closeItemWin();
@@ -1408,9 +1504,9 @@
 
   // Группа «Редактор подменю»: на сцене только редактор «Документов» по центру; после ✓/✕ он открывается снова.
   // «С нуля» — тот же редактор, где есть только заголовок «Документы» (подменю из одного пункта в рантайме не показывается);
-  // удалить и его — на белой карточке заглушка «+» (открывает меню «+»). Его ✓ не трогает «Документы» в аккордеоне. «Готовое подменю» — подменю как есть.
+  // удалить и его — на белой карточке заглушка «+» (открывает меню «+»). Его ✓ не трогает «Документы» в аккордеоне. «Готовое подменю» — первая колонка «Документов».
   // «Добавление колонок» — тот же редактор: заголовок «Документы» и 5 пунктов, ✓ аккордеон не трогает; «Линия у края» — новая колонка линией с точкой у края карточки
-  const editorOnly = () => ['submenu-editor', 'experiment', 'menu-setup'].includes(stage.dataset.scenario);
+  const editorOnly = () => ['submenu-editor', 'separate', 'experiment', 'menu-setup'].includes(stage.dataset.scenario);
   const editorFromScratch = () => stage.dataset.scenario === 'submenu-editor' && stage.dataset.variant === 'scratch';
   const editorExperiment = () => stage.dataset.scenario === 'experiment';
   // «Настройка меню»: новая колонка — тоже линией у края
@@ -1423,14 +1519,15 @@
     expGhost = null;
     if (editorExperiment() && !stage.dataset.variant) stage.dataset.variant = 'plus';
     openEditor('docs');
-    if (editorFromScratch()) {
-      Object.assign(ed.draft, { showHead: true, cols: [[]] });
+    if (stage.dataset.scenario === 'submenu-editor' || stage.dataset.scenario === 'separate') {
+      const firstColumn = editorFromScratch() ? [] : ed.sec.submenu.cols[0];
+      ed.draft = editorDraft({ ...ed.draft, showHead: true, cols: [firstColumn] });
       ed.hist = [cloneDraft(ed.draft)];
       ed.base = cloneDraft(ed.draft);
       renderEditor();
     } else if (menuSetup()) {
       // «Настройка меню»: заголовок «Документы» и 5 пунктов, редактор — под подписью сценария
-      Object.assign(ed.draft, { showHead: true, cols: [ed.draft.cols[0].slice(0, 5)] });
+      Object.assign(ed.draft, editorDraft({ ...ed.draft, showHead: true, cols: [ed.sec.submenu.cols[0].slice(0, 5)] }));
       ed.hist = [cloneDraft(ed.draft)];
       ed.base = cloneDraft(ed.draft);
       placeExp(editor, null);
@@ -1439,7 +1536,7 @@
       return;
     } else if (editorExperiment()) {
       if (!stage.dataset.variant) stage.dataset.variant = 'plus';
-      Object.assign(ed.draft, { showHead: true, cols: [ed.draft.cols[0].slice(0, 5)] });
+      Object.assign(ed.draft, editorDraft({ ...ed.draft, showHead: true, cols: [ed.sec.submenu.cols[0].slice(0, 5)] }));
       expBase = cloneDraft(ed.draft);
       ed.hist = [cloneDraft(ed.draft)];
       ed.base = cloneDraft(ed.draft);
@@ -1536,24 +1633,24 @@
     else if (ed) closeEditor();
   }
 
-  // Плавающий тулбар выделенного виджета (Figma rHabzni5OI5D4fxBLQdj2m 131:17364, состав 854:7145):
+  // Плавающий тулбар выделенного виджета из UI Kit.
   // заменить, удалить, ⋯ (без ‹). Заменить открывает меню «+» — выбранная страница встаёт на место виджета;
   // удаление работает; ⋯ — меню команд виджета. Тулбар один и тот же — и при выделении, и при правке текста:
   // нажатие в нём не уводит фокус из текста, команды сначала применяют правку.
   function toolbar() {
-    const tb = el('div', 'sme-tb');
+    const tb = el('div', 'sme-tb tb tb--style-info');
     tb.addEventListener('mousedown', (ev) => ev.preventDefault());
     const btn = (cls, html, label) => {
-      const b = el('button', 'sme-tb__btn' + (cls ? ' ' + cls : ''), html);
+      const b = el('button', 'tb__btn sme-tb__btn' + (cls ? ' ' + cls : ''), html);
       b.type = 'button';
       b.setAttribute('aria-label', label);
       b.dataset.tip = label;
       tb.append(b);
       return b;
     };
-    const ico = (ch) => `<span class="ico24">${ch}</span>`;
+    const ico = (ch) => `<span class="ico24 tb__icon">${ch}</span>`;
     // у пустой колонки («col:N») «Заменить» — выбранная страница встаёт в колонку
-    {
+    if (!navAt(ed.selected)) {
       const swap = btn('sme-tb__btn--replace' + (!plusMenu.hidden && plusReplace === ed.selected ? ' is-active' : ''), ico('&#xEBD1;'), 'Заменить');
       swap.addEventListener('click', () => {
         if (!plusMenu.hidden && plusReplace === ed.selected) { closePlusMenu(); return; }
@@ -1570,7 +1667,7 @@
         else openItemWin(ed.selected);
       });
     }
-    btn('sme-tb__btn--del', ico('&#xEB72;'), 'Удалить').addEventListener('click', () => { if (itemEdit) stopItemEdit(true); deleteSelected(); });
+    btn('sme-tb__btn--del tb__btn--delete', ico('&#xEB72;'), 'Удалить').addEventListener('click', () => { if (itemEdit) stopItemEdit(true); deleteSelected(); });
     const more = btn('sme-tb__btn--more', ico('&#xEAB4;'), 'Ещё');
     more.addEventListener('click', () => {
       if (!smeMore.hidden) { closeSmeMore(); return; }
@@ -1580,11 +1677,11 @@
     return tb;
   }
 
-  // Меню «⋯» под тулбаром: в 8 под ним, иконки пунктов — ровно под «⋯»
+  // Меню «⋯» под тулбаром: на 4 px ниже него, иконки пунктов — ровно под «⋯»
   function placeTbMenu(menu, btnMore) {
     const t = stageRect(btnMore.closest('.sme-tb')), moreIco = stageRect($('.ico24', btnMore));
     menu.style.left = '0px';
-    menu.style.top = Math.round(t.top + t.height + 8) + 'px';
+    menu.style.top = Math.round(t.top + t.height + 4) + 'px';
     const first = $('.mw-menu__item:not([style*="none"]) .ico24', menu);
     menu.style.left = Math.round(moreIco.left - (stageRect(first).left - stageRect(menu).left)) + 'px';
   }
@@ -1596,10 +1693,11 @@
     smeMoreKey = key;
     const isCol = key.startsWith('col:');
     const show = (sel, on) => { $(sel, smeMore).style.display = on ? '' : 'none'; };
-    show('[data-act="replace"]', true);
+    show('[data-act="replace"]', !navAt(key));
+    show('.acc-more__out', !navAt(key));
     show('[data-act="settings"]', !isCol && itemSettingsOn()); // окно настроек пункта, как ⚙ тулбара
-    show('.acc-more__move', !isCol && key !== 'head');
-    if (!isCol && key !== 'head') setMoveState(smeMore, (step) => canSmeMove(key, step));
+    const movable = !isCol && key !== 'head';
+    setMoveState(smeMore, step => movable && canSmeMove(key, step), movable && !navAt(key) && !editorOnly());
     $('.acc-more__out', smeMore).classList.toggle('is-disabled', editorOnly());
     smeMore.hidden = false;
     btnMore.classList.add('is-active');
@@ -1625,7 +1723,7 @@
     if (!act || !ed || !smeMoreKey || moveOff(e)) return;
     const key = smeMoreKey;
     closeSmeMore();
-    if (act === 'replace') openPlusMenu(menuSetup() ? $(`.sme-w[data-key="${key}"] .ms-cmd--dots`, smeCard) : $('.is-selected .sme-tb__btn--replace', smeCard), key);
+    if (act === 'replace') openPlusMenu($('.is-selected .sme-tb__btn--replace', smeCard), key);
     else if (act === 'settings') { if (menuSetup()) ed.selected = key; openItemWin(key); }
     else if (act === 'delete') deleteKey(key);
     else if (act === 'up' || act === 'down') smeMoveStep(key, act === 'up' ? -1 : 1);
@@ -1707,11 +1805,27 @@
     } else renderEditor();
   }
 
+  function renderNavLines(w, items) {
+    w.querySelectorAll(':scope > .nav-line').forEach(line => line.remove());
+    for (const row of items) {
+      const line = el('div', 'nav-line' + (row.level === 2 ? ' nav-line--sub' : ''));
+      line.textContent = row.title;
+      if (row.right) line.insertAdjacentHTML('beforeend', rightHTML(row.right));
+      w.append(line);
+    }
+  }
+
+  function previewNavList(draft) {
+    const w = $(`.sme-w--nav[data-key="${iw.key}"]`, smeCard);
+    const [c, i] = iw.key.split(':').map(Number);
+    const items = draft.cols[c]?.[i]?.items;
+    if (w && items) renderNavLines(w, items);
+    if (editorOnly()) renderRuntime(draft);
+  }
+
   function renderEditor() {
     closeSmeMore(); // меню «⋯» — от тулбара, который сейчас перерисуется
     // «Настройка меню»: виджет не выделяется — выделенным считается только пункт с открытым окном настроек
-    const ms = menuSetup();
-    if (ms) ed.selected = iw && !iw.ae ? iw.key : null;
     const { draft, selected } = ed;
     if (iw && iw.key !== selected) closeItemWin(); // окно настроек — только у выделенного виджета
     if (!smeTitle.classList.contains('is-editing')) smeTitle.textContent = draft.title;
@@ -1723,7 +1837,6 @@
     // правки реестра (двухколоночный, плюсы с меню «+», ховер только у виджета) — там же, где окно настроек пункта
     const registry = itemSettingsOn();
     smeCard.classList.toggle('is-registry', registry);
-    smeCard.classList.toggle('is-menu-setup', ms);
     // в реестре плюсы сверху и снизу выделенного виджета открывают меню «+», выбранная страница встаёт на место плюса
     // level — уровень виджета, у которого плюс: новый встаёт на том же уровне
     const mk = (side, ci, at, level = 1) => {
@@ -1731,47 +1844,34 @@
       if (registry) Object.assign(m.dataset, { col: ci, at, level });
       return m;
     };
-    // «Настройка меню»: линия с плюсом на границе под виджетом (и над первым пунктом колонки без заголовка); новый пункт встаёт сюда.
-    // Под свёрнутой группой — после её вложенных, 1-м уровнем; перед вложенным пунктом — тоже вложенным
-    let firstKey = null;
-    const gapMk = (ci, key, ii, kids) => {
-      const col = draft.cols[ci];
-      const top = key == null;
-      const m = el('span', 'sme-mk sme-mk--gap' + (top ? ' sme-mk--gap-top' : ''));
-      const folded = !top && kids && ed.folded.has(key === 'head' ? 'head' : col[ii]);
-      const at = top ? 0 : (key === 'head' ? 0 : ii + 1) + (folded ? kids : 0);
-      const level = !folded && col[at]?.level === 2 ? 2 : 1;
-      Object.assign(m.dataset, { col: ci, at, level });
-      const dot = el('span', 'sme-mk__dot');
-      dot.dataset.tip = 'Добавить пункт'; // добавляет только плюс — подсказка и курсор-рука тоже только у него
-      m.append(dot);
-      return m;
-    };
-    // команды по ховеру — как у пункта аккордеона в режиме чтения: «Удалить» и «⋮», появляются после задержки.
-    // Сами команды — иконки-ссылки ui-kit (button: вид link, стиль label, кнопка-иконка размера m — 24, иконка 16)
-    const cmdBtn = (cls, ch, label) =>
-      `<button class="btn btn--link ${cls.includes('btn--style-') ? '' : 'btn--style-label '}btn--icon btn--size-m ms-cmd ${cls}" type="button" aria-label="${label}"><span class="btn__icon">${ch}</span></button>`;
-    const cmdsMk = () => el('span', 'ms-cmds', cmdBtn('ms-cmd--gear', '&#xE75D;', 'Настроить') + cmdBtn('ms-cmd--dots', '&#xE9D9;', 'Ещё'));
-    const hoverCmds = (w) => {
-      let timer = 0;
-      w.addEventListener('mouseenter', () => { timer = setTimeout(() => w.classList.add('is-delay'), COMMANDS_DELAY); });
-      w.addEventListener('mouseleave', () => {
-        if (w.classList.contains('is-menu')) return; // пока открыто меню «⋮», команды видны
-        clearTimeout(timer);
-        w.classList.remove('is-delay');
-      });
-    };
     // у пункта с вложенными — стрелка (cbuc-icons: ⌄ E9AA — раскрыт, › E9AB — свёрнут), клик сворачивает / разворачивает вложенные
     const widget = (key, title, sub, right, ci, ii, kids = 0, it = 'head') => {
-      const w = el('div', 'sme-w' + (sub ? ' sme-w--sub' : '') + (key === selected && !ms ? ' is-selected' : ''));
+      const w = el('div', 'sme-w' + (sub ? ' sme-w--sub' : '') + (key === selected ? ' is-selected' : ''));
       w.dataset.key = key;
       const text = el('span', 'sme-w__text', title);
       // нижний плюс пункта с вложенными — под всей группой: новый пункт того же уровня не забирает чужие вложенные
       const lvl = sub ? 2 : 1;
-      if (ms) {
-        w.append(text, gapMk(ci, key, ii, kids), cmdsMk());
-        if (key === firstKey) w.append(gapMk(ci, null, -1, 0));
-      } else w.append(text, mk('top', ci, ii, lvl), mk('bottom', ci, (key === 'head' ? 0 : ii + 1) + kids, lvl));
+      w.append(text, mk('top', ci, ii, lvl), mk('bottom', ci, (key === 'head' ? 0 : ii + 1) + kids, lvl));
+      if (registry && !separateItems()) {
+        for (const side of ['left', 'right']) {
+          const marker = el('span', 'sme-mk sme-mk--' + side);
+          marker.dataset.newcol = side;
+          marker.dataset.col = ci;
+          marker.dataset.tip = 'Добавить колонку';
+          w.append(marker);
+        }
+      }
+      if (it.widget === 'calendar') {
+        w.classList.add('sme-w--calendar');
+        text.hidden = true;
+        w.insertAdjacentHTML('afterbegin', calendarWidgetHTML());
+      }
+      if (it.items) {
+        w.classList.add('sme-w--nav');
+        w.setAttribute('aria-label', it.title);
+        text.remove();
+        renderNavLines(w, iw?.items && iw.key === key ? iw.items : it.items);
+      }
       let after = text;
       if (kids) {
         const open = !ed.folded.has(it);
@@ -1781,14 +1881,12 @@
       }
       // где есть окно настроек пункта, у виджета виден элемент справа из него
       if (itemSettingsOn() && right) after.insertAdjacentHTML('afterend', rightHTML(right));
-      if (key === selected && !ms) w.append(toolbar());
-      if (ms) hoverCmds(w);
+      if (key === selected) w.append(toolbar());
       return w;
     };
     draft.cols.forEach((col, ci) => {
       const l = el('div', 'sme-list');
       const head = ci === 0 && draft.head != null && draft.showHead;
-      firstKey = !head && col.length ? `${ci}:0` : null;
       if (head) l.append(widget('head', draft.head, false, draft.headRight, ci, 0, headKids(col)));
       // вложенные свёрнутой группы скрыты (в DOM остаются — перетаскиваются вместе с пунктом)
       let fold = head && ed.folded.has('head');
@@ -1835,7 +1933,7 @@
     smeUndo.disabled = ed.at === 0;
     smeRedo.disabled = ed.at === ed.hist.length - 1;
     smeReset.disabled = draftKey(draft) === draftKey(ed.base);
-    if (editorOnly()) renderRuntime();
+    if (editorOnly()) renderRuntime(iw?.items ? iwDraft().draft : draft);
   }
 
   // Слева от редактора в группе «Редактор подменю» — рантайм из черновика, обновляется с каждой правкой:
@@ -1883,6 +1981,7 @@
 
   // подменю рантайма из черновика (широкое, как по клику в аккордеоне); count — сколько в нём пунктов с заголовком
   function runtimeSubmenu(draft) {
+    draft = runtimeDraft(draft);
     const { sec } = ed;
     const view = { ...sec, title: draft.title, customIcon: draft.icon,
       submenu: { ...sec.submenu, head: draft.head ?? sec.submenu.head, headRight: draft.headRight ?? undefined, cols: draft.cols } };
@@ -1893,12 +1992,15 @@
     const cols = el('div', 'submenu__cols');
     for (const col of draft.cols) {
       const c = el('div', 'submenu__col');
-      for (const it of col) c.append(el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it)));
+      for (const it of col) {
+        if (it.widget === 'calendar') c.insertAdjacentHTML('beforeend', calendarWidgetHTML());
+        else c.append(el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it)));
+      }
       cols.append(c);
     }
     panel.append(cols);
     box.append(panel);
-    return { box, count: panel.querySelectorAll('button.sm-head, .sm-item').length };
+    return { box, count: panel.querySelector('.kind-cal') ? 2 : panel.querySelectorAll('button.sm-head, .sm-item').length };
   }
 
   // Изменение черновика — новый шаг истории (шаги «вперёд» отбрасываются).
@@ -1946,12 +2048,13 @@
 
   // Применение черновика: аккордеон и подменю раздела перерисовываются с новым названием и списком.
   function saveEditor() {
-    if (editorFromScratch() || editorExperiment() || menuSetup()) { closeEditor(); return; }
-    const { sec, draft } = ed;
+    if (editorOnly()) { closeEditor(); return; }
+    const { sec } = ed;
+    const draft = runtimeDraft(ed.draft);
     ed.keep = true; // вынесенные из подменю пункты остаются в аккордеоне
     // Открыт из редактора аккордеона: одним шагом в его черновик, применится (или отменится) вместе с ним
     if (ae) {
-      const changed = draftKey(draft) !== draftKey(ed.hist[0]);
+      const changed = draftKey(ed.draft) !== draftKey(ed.hist[0]);
       const { title, icon, head, headRight, headPageId, showHead, cols } = draft;
       closeEditor();
       if (changed) aeCommit(ae.draft.map((it) => (it.id === sec.id ? { ...it, title, icon, sub: { head, headRight, headPageId, showHead, cols } } : it)), sec.id);
@@ -2019,7 +2122,6 @@
   // Клик по виджету выделяет его, клик мимо (в окне или за ним) — снимает выделение.
   editor.addEventListener('mousedown', (e) => {
     if (!ed || e.target.closest('.sme-mk')) return;
-    if (e.target.closest('.ms-cmd')) { e.preventDefault(); return; } // «Настройка меню»: команды пункта — по клику
     const fold = e.target.closest('.sme-w__fold');
     if (fold) {
       e.preventDefault();
@@ -2057,27 +2159,20 @@
     }
     const w = e.target.closest('.sme-w');
     // второе нажатие двойного клика по тексту — переименование (без выделения слова)
-    if (w && e.detail === 2 && e.target.closest('.sme-w__text') && !e.target.closest('.sme-tb')) {
+    const again = w && ed.selected === w.dataset.key;
+    if (w && e.detail === 2 && !(again && itemSettingsOn()) && e.target.closest('.sme-w__text') && !e.target.closest('.sme-tb')) {
       e.preventDefault();
       select(w.dataset.key);
       closeItemWin();
       startItemEdit($(`.sme-w[data-key="${w.dataset.key}"]`, smeCard), e.clientX, e.clientY);
       return;
     }
-    // «Настройка меню»: пункт не выделяется — нажатие только начинает перетаскивание
-    if (w && menuSetup() && e.detail === 1) {
-      e.preventDefault();
-      if (smeTitle.classList.contains('is-editing')) smeTitle.blur();
-      smeDrag(e, w.dataset.key, false);
-      return;
-    }
-    // нажатие на виджет выделяет его; протяжка — перетаскивание, повторный клик по выделенному — переименование (каретка, тулбар тот же)
-    if (w && e.detail === 1 && !e.target.closest('.sme-tb')) {
+    // Повторный клик обрабатываем при отпускании, чтобы не мешать перетаскиванию.
+    if (w && (e.detail === 1 || (again && itemSettingsOn())) && !e.target.closest('.sme-tb')) {
       e.preventDefault(); // без выделения текста при протяжке
       if (smeTitle.classList.contains('is-editing')) smeTitle.blur(); // фокус не уходит сам — правку названия применяем
-      const again = ed.selected === w.dataset.key;
       select(w.dataset.key);
-      smeDrag(e, w.dataset.key, again);
+      smeDrag(e, w.dataset.key, again && (itemSettingsOn() || !w.matches('.sme-w--calendar, .sme-w--nav')));
       return;
     }
     if (w) select(w.dataset.key);
@@ -2157,6 +2252,7 @@
         const arrow = $('.sme-w__fold .ico', copy); // у копии пункта с вложенными стрелка свёрнута (›), после отпускания группа — как была
         if (arrow) arrow.innerHTML = '&#xE9AB;';
         copy.className = 'sme-w sme-w--copy' + (w.classList.contains('sme-w--sub') ? ' sme-w--sub' : '');
+        if (w.matches('.sme-w--nav')) copy.classList.add('sme-w--nav');
         copy.style.width = w.offsetWidth + 'px';
         line = el('div', 'sme-drop');
         smeCard.append(copy);
@@ -2173,7 +2269,9 @@
       document.removeEventListener('mousemove', move);
       document.removeEventListener('mouseup', up);
       if (!w) {
-        if (again) startItemEdit($(`.sme-w[data-key="${key}"]`, smeCard), x0, y0);
+        if (again && itemSettingsOn()) {
+          if (ed?.selected === key && !(iw && !iw.ae && iw.key === key)) openItemWin(key);
+        } else if (again) startItemEdit($(`.sme-w[data-key="${key}"]`, smeCard), x0, y0);
         return;
       }
       copy.remove();
@@ -2258,7 +2356,7 @@
     const dist = (l) => (x < l.left ? l.left - x : x > l.right ? x - l.right : 0);
     const ci = lists.indexOf(lists.reduce((a, b) => (dist(b) < dist(a) ? b : a)));
     const l = lists[ci];
-    if (!dist(l)) {
+    if (separateItems() && !dist(l)) {
       const t = l.targets.find((s) => { const q = (s.bottom - s.top) / 4; return y > s.top + q && y < s.bottom - q; });
       if (t) return { ci, nest: t.key };
     }
@@ -2345,8 +2443,7 @@
   });
 
   // ---------- Виджет «Вкладки» на Главной (Figma xMQ3ZEN4AUINgwjVoxR8hS 18731:100134) ----------
-  // Клик по вкладке переключает содержимое дашборда и выделяет виджет (рамка + тулбар «+ ⚙ ⋯»), клик мимо снимает
-  // выделение. Второй клик по активной вкладке — переименование на месте; вкладки перетаскиваются мышью. pane — что показывает вкладка:
+  // Клик по вкладке переключает дашборд. pane — что показывает вкладка:
   // 'main' — дашборд Главной, 'managers' — «Для менеджеров», 'empty' — пустая ячейка (новые и дублированные вкладки).
   // После перезагрузки страницы всё возвращается к исходному.
   let tabs = [{ id: 1, title: 'Главный', pane: 'main' }, { id: 2, title: 'Для менеджеров', pane: 'managers' }];
@@ -2385,7 +2482,7 @@
   }
 
   // «С чистого листа» в сценариях «Добавление вкладки» (Figma 18797:65818): появляется виджет вкладок с новой
-  // пустой вкладкой «Страница N», она активна, виджет выделен.
+  // пустой активной вкладкой «Страница N».
   function addBlankTab() {
     const id = nextTabId++;
     const title = `Страница ${tabs.length + 1}`;
@@ -2393,7 +2490,6 @@
     activeTab = id;
     stage.classList.add('tabs-added');
     renderTabs();
-    selectTabs(true);
   }
 
   function setActiveTab(id) {
@@ -2405,6 +2501,13 @@
   // Перестановка мышью (вкладки в виджете — по X, строки в окне — по Y): элемент едет за курсором через соседей,
   // порядок применяется по отпусканию. Без сдвига (меньше 4px) это просто клик — onEnd(false).
   function startReorder(e, item, axis, onEnd) {
+    reorderRows(e, item, axis, moved => {
+      if (moved) tabs = [...item.parentElement.children].map(n => findTab(+n.dataset.id));
+      onEnd(moved);
+    });
+  }
+
+  function reorderRows(e, item, axis, onEnd) {
     if (e.button !== 0) return;
     e.preventDefault();
     const box = item.parentElement;
@@ -2429,91 +2532,21 @@
       document.removeEventListener('mousemove', move);
       document.removeEventListener('mouseup', up);
       item.classList.remove('is-dragging');
-      if (moved) {
-        const order = [...box.children].map((n) => +n.dataset.id);
-        tabs = order.map(findTab);
-      }
       onEnd(moved);
     };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
   }
 
-  // ----- выделение виджета -----
-  function selectTabs(on) {
-    tabsW.classList.toggle('is-selected', on);
-    if (!on) closeTabMenus();
-  }
-
-  tabsW.addEventListener('mousedown', (e) => {
-    if (e.target.closest('.is-editing, .tabs-w__bar')) return;
-    // второй клик по активной вкладке (виджет уже выделен) — переименование на месте
-    const wasSelected = tabsW.classList.contains('is-selected');
-    selectTabs(true);
+  // Клик по вкладке переключает содержимое дашборда.
+  tabsList.addEventListener('click', (e) => {
     const tab = e.target.closest('.pg-tab');
-    if (!tab) return;
-    const id = +tab.dataset.id;
-    const rename = wasSelected && id === activeTab;
-    startReorder(e, tab, 'x', (moved) => {
-      if (moved) { renderTabs(); renderTabsWin(); } else if (rename) startTabRename(tab, e.clientX, e.clientY); else setActiveTab(id);
-    });
+    if (tab) setActiveTab(+tab.dataset.id);
   });
 
-  // Клик мимо виджета, его меню и окна снимает выделение; пока открыто окно «Вкладки», виджет остаётся выделенным.
-  stage.addEventListener('mousedown', (e) => {
-    if (tw || e.target.closest('#tabsWidget, #tabAddMenu, #tabDotsMenu, #tabsWin, #smeConfirm, #tabsDelConfirm')) return;
-    selectTabs(false);
-  });
-
-  // Уход с Главной: меню и окно закрываются (изменения остаются), выделение снимается.
   function leaveTabs() {
     if (tw) closeTabsWin();
-    selectTabs(false);
-  }
-
-  // ----- переименование на месте (двойной клик): Enter или уход фокуса — применить, Esc — отменить -----
-  // Без выделения текста: каретка встаёт в точку клика (x, y), а если клик мимо текста — в конец названия.
-  function startTabRename(tabEl, x, y) {
-    const t = findTab(+tabEl.dataset.id);
-    const text = $('.pg-tab__text', tabEl);
     closeTabMenus();
-    text.classList.add('is-editing');
-    text.contentEditable = 'plaintext-only';
-    text.focus();
-    let range = null;
-    if (document.caretPositionFromPoint) {
-      const p = document.caretPositionFromPoint(x, y);
-      if (p && text.contains(p.offsetNode)) {
-        range = document.createRange();
-        range.setStart(p.offsetNode, p.offset);
-      }
-    } else if (document.caretRangeFromPoint) {
-      const r = document.caretRangeFromPoint(x, y);
-      if (r && text.contains(r.startContainer)) range = r;
-    }
-    if (!range) {
-      range = document.createRange();
-      range.selectNodeContents(text);
-    }
-    range.collapse(false);
-    const s = getSelection();
-    s.removeAllRanges();
-    s.addRange(range);
-    let done = false;
-    const finish = (apply) => {
-      if (done) return;
-      done = true;
-      const value = text.textContent.replace(/\s+/g, ' ').trim();
-      if (apply && value) t.title = value;
-      renderTabs();
-      renderTabsWin();
-    };
-    text.addEventListener('input', () => { text.dataset.text = text.textContent; });
-    text.addEventListener('blur', () => finish(true));
-    text.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); text.blur(); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
-    });
   }
 
   // ----- меню «+» и «⋯» -----
@@ -2550,9 +2583,6 @@
   }
   const tabMenuOpen = () => !tabAddMenu.hidden || !tabDotsMenu.hidden;
 
-  $('#tabsPlus').addEventListener('click', (e) => (tabAddMenu.hidden ? openAddMenu(e.currentTarget) : closeTabMenus()));
-  $('#tabsDots').addEventListener('click', (e) => (tabDotsMenu.hidden ? openDotsMenu(e.currentTarget) : closeTabMenus()));
-  $('#tabsGear').addEventListener('click', () => { closeTabMenus(); openTabsWin('list'); });
   // 🗑 в тулбаре: удаляет все пользовательские вкладки (кроме «Главного») — и виджет пропадает.
   // Одна нетронутая новая вкладка («Страница N» без переименования) — сразу; иначе — подтверждение «Да / Отмена».
   const tabsDelConfirm = $('#tabsDelConfirm');
@@ -2560,7 +2590,7 @@
     if (tw) closeTabsWin();
     tabs = tabs.filter((t) => t.id === 1);
     activeTab = 1;
-    selectTabs(false);
+    closeTabMenus();
     stage.classList.remove('tabs-added');
     renderTabs();
   }
@@ -2584,7 +2614,6 @@
   $('#tabAddClose').addEventListener('click', closeTabMenus);
   $('#tabDotsClose').addEventListener('click', closeTabMenus);
   // Сценарий «Плюс в тулбаре»: плюс в колонке информеров, «+» меню ровно поверх него.
-  $('#infPlus').addEventListener('click', (e) => (tabAddMenu.hidden ? openAddMenu(e.currentTarget, true) : closeTabMenus()));
   // Сценарий «+вкладка в тулбаре»: вертикальная ссылка в колонке информеров, «+» меню ровно поверх её «+».
   $('#infAddTab').addEventListener('click', (e) => (tabAddMenu.hidden ? openAddMenu(e.currentTarget, true) : closeTabMenus()));
   // Сценарий «Из шапки дашборда»: ссылка «+вкладка» справа в шапке, «+» меню ровно поверх её «+».
@@ -2648,7 +2677,6 @@
       tabsWin.style.left = Math.round(Math.min(r.left + r.width + 8, 1600 - tabsWin.offsetWidth)) + 'px';
       tabsWin.style.top = Math.round(Math.max(0, r.top)) + 'px';
     }
-    selectTabs(true);
     $('#tabsGear').classList.add('is-active'); // пока окно открыто, ⚙ подсвечена
     if (screen === 'new') showTabEdit(null);
     else showTabList();
@@ -2662,7 +2690,7 @@
     tw = null;
     // виджет не может состоять из одной вкладки: если осталась одна, после закрытия окна (✓ или ✕) он исчезает
     if (tabs.length < 2 && stage.classList.contains('tabs-added')) {
-      selectTabs(false);
+      closeTabMenus();
       stage.classList.remove('tabs-added');
     }
   }
@@ -2780,7 +2808,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || ed) return;
     if (tw && !smeConfirm.hidden) { e.stopImmediatePropagation(); smeConfirm.hidden = true; return; }
-    if (!tw && !tabMenuOpen() && e.target === document.body) selectTabs(false);
+    if (!tw && !tabMenuOpen() && e.target === document.body) closeTabMenus();
   });
 
   renderTabs();
@@ -2913,6 +2941,106 @@
   let plusReplace = null; // «Заменить» в тулбаре: ключ виджета, на место которого встанет страница
   let plusNewCol = null; // плюс на краю карточки (реестр): 'left' / 'right' — страница встанет в новую колонку
 
+
+  const widgetShop = $('#rp-shop');
+
+  const shopSearch = $('.rp-find--shop', widgetShop);
+  const calendarResult = el('div', 'rp-shop rp-calendar-results', `
+    <div class="rp-cats">
+      <div class="rp-cat is-selected"><span class="rp-cat__arrow"></span><span class="rp-cat__name">Все</span><span class="rp-cat__count">1</span></div>
+      <div class="rp-cat"><span class="rp-cat__arrow"></span><span class="rp-cat__name">Кадровый учет</span><span class="rp-cat__count">1</span></div>
+    </div>
+    <div class="rp-calendar-list">
+      <strong>Кадровый учет</strong>
+      <button type="button" class="rp-calendar-result" aria-label="Добавить календарь">
+        <mark>Календарь</mark><span class="rp-calendar-preview"></span>
+      </button>
+    </div>`);
+  widgetShop.append(calendarResult);
+
+  function filterCalendar(active) {
+    widgetShop.classList.toggle('has-calendar', active);
+    shopSearch.textContent = active ? 'Календарь' : 'Найти';
+    if (active) {
+      shopSearch.insertAdjacentHTML('beforeend', '<img src="assets/img/close-editor.svg" width="9" height="9" alt="Очистить"><span class="ico" aria-hidden="true">&#xEAA7;</span>');
+      $('.rp-calendar-preview', calendarResult).innerHTML = calendarWidgetHTML()
+        + '<span class="ico24 rp-wz__plus" aria-hidden="true">&#xEAE9;</span>';
+    }
+  }
+
+  shopSearch.addEventListener('click', () => {
+    if (ed && widgetShop.classList.contains('is-panel')) {
+      filterCalendar(!widgetShop.classList.contains('has-calendar'));
+    }
+  });
+
+  function insertAtPlus(draft, block) {
+    if (plusNewCol) {
+      if (plusOwner.dataset.col == null) return addColumnWith(draft, plusNewCol, [block]);
+      const index = Number(plusOwner.dataset.col) + Number(plusNewCol === 'right');
+      draft.cols.splice(index, 0, [block]);
+      return index + ':0';
+    }
+    const ci = plusAt?.col ?? 0;
+    const at = plusAt?.at ?? draft.cols[ci].length;
+    draft.cols[ci].splice(at, 0, block);
+    return ci + ':' + at;
+  }
+
+  $('.rp-calendar-result', calendarResult).addEventListener('click', () => {
+    if (!ed) return;
+    const draft = cloneDraft(ed.draft);
+    const key = insertAtPlus(draft, { ...sub('Календарь'), widget: 'calendar' });
+    closeWidgetPanel();
+    commit(draft);
+    select(key);
+    const overflow = stageRect(editor).top + editor.offsetHeight - 900;
+    if (overflow > 0) editor.style.top = Math.max(0, editor.offsetTop - Math.ceil(overflow)) + 'px';
+    const calendar = $('.sme-w--calendar.is-selected', smeCard);
+    if (calendar) smeCard.scrollTop = calendar.offsetTop + calendar.offsetHeight - smeCard.clientHeight + 8;
+  });
+
+  function openWidgetShop() {
+    closePlusMenu();
+    if (!ed && !ae) {
+      openRp('shop');
+      return;
+    }
+    closeRp();
+    if (!widgetShop.querySelector('.tp-side')) {
+      const side = el('div', 'tp-side');
+      const close = $('#tpClose').cloneNode(false);
+      close.innerHTML = '<img src="assets/img/close-editor.svg" width="12" height="12" alt="">';
+      close.removeAttribute('id');
+      close.addEventListener('click', closeWidgetPanel);
+      const informers = $('#tpToday').parentElement.cloneNode(true);
+      informers.querySelector('.tp-today').removeAttribute('id');
+      side.append(close, informers);
+      widgetShop.append(side);
+    }
+    widgetShop.style.removeProperty('top');
+    widgetShop.style.removeProperty('bottom');
+    shopSearch.disabled = !ed;
+    widgetShop.classList.add('is-panel');
+    widgetShop.hidden = false;
+  }
+
+  function closeWidgetPanel() {
+    if (!widgetShop.classList.contains('is-panel')) return;
+    widgetShop.hidden = true;
+    filterCalendar(false);
+    shopSearch.disabled = true;
+    widgetShop.classList.remove('is-panel');
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (!widgetShop.classList.contains('is-panel')) return;
+    if (event.key === 'Escape') {
+      event.stopImmediatePropagation();
+      closeWidgetPanel();
+    }
+  }, true);
+
   function renderPlusMenu() {
     const q = plusSearch.value.trim().toLowerCase();
     const match = (t) => !q || t.toLowerCase().includes(q);
@@ -2924,7 +3052,7 @@
     // Где добавляются пункты и есть окно настроек пункта, уже добавленной страницы в меню нет: в редакторе — пунктов
     // и заголовка подменю, в «+» шапки аккордеона — добавленных пунктов аккордеона.
     const used = new Set(fromAcc ? ae.draft.map((it) => it.title) : fromEditor
-      ? (itemSettingsOn() ? [ed.draft.showHead ? ed.draft.head : null, ...ed.draft.cols.flat().map((it) => it.title)] : [])
+      ? (itemSettingsOn() ? [ed.draft.showHead ? ed.draft.head : null, ...ed.draft.cols.flat().flatMap(it => it.items ?? [it]).map(it => it.title), ...(iw?.items ?? []).map(it => it.title)] : [])
       : (accAddItems() ? SECTIONS.filter((s) => s.added).map((s) => s.title) : []));
     const pages = (n) => (n.items || []).filter((t) => !used.has(t));
     plusList.innerHTML = '';
@@ -2935,7 +3063,7 @@
       plusList.append(r);
     };
     // Строки «Добавить колонку» нет: колонку добавляют плюсами по краям карточки и перетаскиванием за её край.
-    // «Добавить виджет» пока скрыт: row('', '<span class="ico pm-ico">&#xEADD;</span><span>Добавить виджет</span>');
+    if (!q && !iw?.items) row('', '<span class="ico pm-ico">&#xEADD;</span><span>Добавить виджет</span>', openWidgetShop);
     for (const n of PLUS_TREE) {
       if (n.sep) { if (!q) plusList.append(el('div', 'pm-sep')); continue; }
       const kids = pages(n).filter(match);
@@ -2952,6 +3080,26 @@
   }
 
   function addPage(title) {
+    if (iw?.items) {
+      iw.items.push(sub(title));
+      closePlusMenu();
+      renderNavSettings();
+      return;
+    }
+    if (!separateItems()) {
+      const draft = cloneDraft(ed.draft);
+      const col = draft.cols[0];
+      const at = col.findIndex(b => b.items);
+      let key;
+      if (!plusAt && !plusNewCol && at >= 0) {
+        col[at] = navList([...col[at].items, sub(title)]);
+        key = '0:' + at;
+      } else key = insertAtPlus(draft, navList([sub(title)]));
+      closePlusMenu();
+      commit(draft);
+      select(key);
+      return;
+    }
     const draft = cloneDraft(ed.draft);
     let key;
     // плюс на краю карточки (реестр) — страница первой в новой колонке
@@ -3113,6 +3261,7 @@
   const aeBase = () => ORIGINAL_IDS.map((id) => ({ id, title: PRISTINE[id].title, icon: null })); // «Вернуть исходное»
 
   function openAe() {
+    closeRp();
     closeAccMore();
     closeSubmenu();
     closeOtherWindows();
@@ -3133,6 +3282,7 @@
     accEditor.style.height = Math.round(acc.height) + 'px';
   }
   function closeAe() {
+    closeWidgetPanel();
     if (ed) closeEditor(); // открытый поверх редактор подменю
     closeItemWin();
     closeAeMore();
@@ -3192,11 +3342,11 @@
     openEditor(id);
   }
   function aeToolbar() {
-    const tb = el('div', 'sme-tb');
+    const tb = el('div', 'sme-tb tb tb--style-info');
     // при переименовании кнопка тулбара сначала применяет название (пункт перерисован — кнопки ищутся заново)
     tb.addEventListener('click', () => stopAeEdit(true), true);
     const btn = (cls, ch, label) => {
-      const b = el('button', 'sme-tb__btn' + (cls ? ' ' + cls : ''), `<span class="ico24">${ch}</span>`);
+      const b = el('button', 'tb__btn sme-tb__btn' + (cls ? ' ' + cls : ''), `<span class="ico24 tb__icon">${ch}</span>`);
       b.type = 'button';
       b.setAttribute('aria-label', label);
       b.dataset.tip = label;
@@ -3213,7 +3363,7 @@
     btn('sme-tb__btn--submenu', '&#xE660;', 'Настроить подменю').addEventListener('click', () => aeOpenSubmenu(ae.selected));
     btn('sme-tb__btn--gear' + (iw?.ae && iw.key === ae.selected ? ' is-active' : ''), '', 'Настроить')
       .addEventListener('click', () => (iw?.ae && iw.key === ae.selected ? closeItemWin() : openAeItemWin(ae.selected)));
-    btn('sme-tb__btn--del', '', 'Удалить').addEventListener('click', () => {
+    btn('sme-tb__btn--del tb__btn--delete', '', 'Удалить').addEventListener('click', () => {
       aeCommit(ae.draft.filter((it) => it.id !== ae.selected));
     });
     const more = btn('sme-tb__btn--more' + (aeMoreOpen() ? ' is-active' : ''), '', 'Ещё');
@@ -3221,7 +3371,7 @@
     return tb;
   }
 
-  // Меню «⋯» тулбара пункта (Figma 18588:28495): в 8 под тулбаром, иконки пунктов — ровно под «⋯»
+  // Меню «⋯» тулбара пункта (Figma 18588:28495): на 4 px ниже тулбара, иконки пунктов — ровно под «⋯»
   const aeMore = $('#aeMore');
   const aeMoreOpen = () => !aeMore.hidden;
   function openAeMore(btnMore) {
@@ -3574,7 +3724,7 @@
   const IW_SHOWS = [['both', 'Новые и общие события'], ['new', 'Только новые события'], ['total', 'Общее количество событий']];
   const IW_DEMO = { accent: '3', count: '12' }; // демо-цифры счётчика, если своих у пункта нет
   // окно — в «Общем демо» и в «Подменю → Редактор»
-  function itemSettingsOn() { return ['demo', 'submenu-editor', 'experiment', 'menu-setup'].includes(stage.dataset.scenario); }
+  function itemSettingsOn() { return ['demo', 'submenu-editor', 'separate', 'experiment', 'menu-setup'].includes(stage.dataset.scenario); }
 
   // Элемент справа пункта ⇄ настройки окна
   function iwFromRight(r) {
@@ -3604,6 +3754,218 @@
     const [ci, ii] = key.split(':').map(Number);
     return `${ed.sec.id}-${ed.draft.cols.slice(0, ci).reduce((n, c) => n + c.length, 0) + ii + 1}`;
   }
+  const navSettings = el('div', 'set-win__body nav-settings');
+  navSettings.hidden = true;
+  itemWin.append(navSettings);
+  const navRowMenu = $('#navRowMenu');
+  let navTrigger = null;
+  function closeNavMenu() {
+    navTrigger?.setAttribute('aria-expanded', 'false');
+    navTrigger = null;
+    navRowMenu.hidden = true;
+  }
+  function toggleNavMenu(button) {
+    const wasOpen = navTrigger === button;
+    closeNavMenu();
+    if (wasOpen) return;
+    navTrigger = button;
+    button.setAttribute('aria-expanded', 'true');
+    const index = Number(button.closest('.tw-row').dataset.index);
+    setMoveState(navRowMenu, step => index + step >= 0 && index + step < iw.items.length);
+    navRowMenu.hidden = false;
+    const r = stageRect(button);
+    const close = $('.mw-menu__close', navRowMenu);
+    const left = r.left + r.width / 2 - close.offsetLeft - close.offsetWidth / 2;
+    const top = r.top + r.height / 2 - close.offsetTop - close.offsetHeight / 2;
+    navRowMenu.style.left = Math.max(0, Math.round(left)) + 'px';
+    navRowMenu.style.top = Math.max(0, Math.min(900 - navRowMenu.offsetHeight, Math.round(top))) + 'px';
+    $('button:not([hidden])', navRowMenu).focus();
+  }
+  function editNavRow(line, i, settings) {
+    const row = iw.items[i] ?? { ...sub(''), node: true };
+    const form = el('form', 'tw-row__rename', `
+      <input type="text" class="tw-row__input" aria-label="Название пункта" autocomplete="off" spellcheck="false">
+      <button class="tw-row__cmd tw-row__cmd--save" type="submit" aria-label="Сохранить название"><span class="ico" aria-hidden="true">&#xE75E;</span></button>
+      <button class="tw-row__cmd" type="button" aria-label="Отменить переименование"><span class="ico ico--20" aria-hidden="true">&#xE66C;</span></button>`);
+    const input = $('input', form);
+    input.value = row.title;
+    if (row.node) input.placeholder = 'Название узла';
+    const page = document.createElement('input');
+    if (settings) {
+      page.className = 'tw-row__input';
+      page.placeholder = 'ID страницы';
+      page.setAttribute('aria-label', page.placeholder);
+      page.value = row.pageId ?? '';
+      input.after(page);
+    }
+    line.draggable = false;
+    line.replaceChildren(form);
+    input.focus();
+    input.select();
+    form.onsubmit = e => {
+      e.preventDefault();
+      const title = input.value.trim();
+      if (!title) return input.focus();
+      const item = { ...row, title };
+      if (settings) item.pageId = page.value.trim() || undefined;
+      iw.items[i] = item;
+      renderNavSettings();
+    };
+    $('button[type="button"]', form).onclick = renderNavSettings;
+    form.onkeydown = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); renderNavSettings(); }
+    };
+  }
+  navRowMenu.onclick = e => {
+    const button = e.target.closest('button');
+    if (!button || !navTrigger || moveOff(e)) return;
+    const line = navTrigger.closest('.tw-row');
+    const i = Number(line.dataset.index);
+    const action = button.dataset.act;
+    navTrigger.focus();
+    closeNavMenu();
+    if (action === 'rename' || action === 'settings') editNavRow(line, i, action === 'settings');
+    if (action === 'delete') $('[data-cmd="delete"]', line).click();
+    if (action === 'up' || action === 'down') {
+      const target = i + (action === 'up' ? -1 : 1);
+      iw.items.splice(target, 0, ...iw.items.splice(i, 1));
+      renderNavSettings();
+      navSettings.querySelectorAll('.nav-rows > .tw-row')[target].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  document.addEventListener('mousedown', e => {
+    if (navTrigger && !e.target.closest('#navRowMenu') && !navTrigger.contains(e.target)) closeNavMenu();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (navTrigger && e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      navTrigger.focus();
+      closeNavMenu();
+    }
+  }, true);
+  navSettings.addEventListener('scroll', closeNavMenu);
+  const pageLayer = el('div', 'page-layer', `
+    <section class="page-picker" role="dialog" aria-modal="true" aria-label="Выбор страниц">
+      <div class="page-picker__main">
+        <header><strong>Выбор страниц</strong><span class="page-search">Найти...</span>
+          <button type="button" class="page-apply" hidden>Выбрать</button>
+        </header>
+        <div class="page-tree"></div>
+      </div>
+      <div class="tp-side"><button type="button" class="close-btn" aria-label="Закрыть"><img src="assets/img/close-editor.svg" width="12" height="12" alt=""></button></div>
+    </section>`);
+  pageLayer.hidden = true;
+  stage.append(pageLayer);
+  const pageTree = $('.page-tree', pageLayer);
+  const pageApply = $('.page-apply', pageLayer);
+  const pageClose = $('.close-btn', pageLayer);
+  const filledPageGroups = new Set(['Документы', 'Управление персоналом', 'Бухгалтерия и зарплата', 'Транспорт', 'Продажи']);
+  const pageGroups = ['Документы', 'Управление персоналом', 'Бухгалтерия и зарплата', 'Финансы и деньги', 'Транспорт', 'CRM', 'Торги', 'Коммуникации', 'Отчетность', 'SabyGPT', 'Продажи', 'Уведомления', 'OKR (цели и ключевые результаты)', 'Saby Maps', 'Автозвоны', 'Админ', 'Администрирование курсов', 'Аналитика и статистика', 'Базовая маркировка', 'Технология единого входа SSO', 'Базовое администрирование курсов', 'Базовые документы', 'Базовый функционал компаний', 'Безопасность', 'Взаиморасчеты', 'Виджеты', 'Витрина курсов', 'Владельцы'];
+
+  function closePagePicker() {
+    if (pageLayer.hidden) return;
+    pageLayer.hidden = true;
+    pageApply.onclick = null;
+    $('.nav-add', navSettings)?.focus({ preventScroll: true });
+  }
+  pageClose.onclick = closePagePicker;
+  pageLayer.onclick = e => { if (e.target === pageLayer) closePagePicker(); };
+  window.addEventListener('keydown', e => {
+    if (pageLayer.hidden) return;
+    if (e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      closePagePicker();
+    } else if (e.key === 'Tab') {
+      const stops = [...pageLayer.querySelectorAll('button:not([hidden]), summary, input')];
+      const index = stops.indexOf(document.activeElement);
+      e.preventDefault();
+      stops[(index + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+    }
+  }, true);
+
+  function openPagePicker() {
+    closeNavMenu();
+    const side = $('.tp-side', pageLayer);
+    if (!$('.tp-informers', side)) {
+      const tools = $('#tpToday').parentElement.cloneNode(true);
+      $('.tp-today', tools).removeAttribute('id');
+      side.append(tools);
+    }
+    const company = PLUS_TREE.find(group => group.title === 'Моей компании');
+    const group = el('details', 'page-company', '<summary class="page-group"><span class="ico" aria-hidden="true"></span>Моей компании</summary>');
+    group.open = true;
+    pageTree.replaceChildren(group);
+    const selected = new Set(iw.items.filter(item => !item.node).map(item => item.title));
+    const checks = new Map();
+    for (const title of company.items) {
+      const line = el('label', 'page-option', '<input type="checkbox"><span></span>');
+      const input = $('input', line);
+      input.defaultChecked = selected.has(title);
+      checks.set(title, input);
+      const text = $('span', line);
+      text.textContent = title;
+      group.append(line);
+    }
+    for (const title of pageGroups) {
+      const line = el('div', 'page-group', '<span class="ico" aria-hidden="true"></span>');
+      line.classList.toggle('page-group--filled', filledPageGroups.has(title));
+      line.append(title);
+      pageTree.append(line);
+    }
+    pageApply.hidden = true;
+    group.onchange = () => {
+      pageApply.hidden = ![...checks.values()].some(input => input.checked !== input.defaultChecked);
+    };
+    pageApply.onclick = () => {
+      const items = iw.items.filter(item => item.node || checks.get(item.title)?.checked !== false);
+      for (const [title, input] of checks) {
+        if (input.checked && !input.defaultChecked) items.push(sub(title));
+      }
+      iw.items = items;
+      renderNavSettings();
+      closePagePicker();
+    };
+    pageLayer.hidden = false;
+    pageTree.scrollTop = 0;
+    pageClose.focus({ preventScroll: true });
+  }
+
+  function renderNavSettings() {
+    closeNavMenu();
+    const rows = el('div', 'nav-rows');
+    navSettings.replaceChildren(rows);
+    iw.items.forEach((row, i) => {
+      const line = el('div', 'tw-row');
+      const label = el('span', 'tw-row__text');
+      label.textContent = row.title;
+      const commands = el('span', 'tw-row__cmds', '<button class="tw-row__cmd btn btn--link btn--style-danger btn--icon" type="button" data-cmd="delete" aria-label="Удалить"><span class="btn__icon ico24" aria-hidden="true">&#xE65C;</span></button><button class="tw-row__cmd btn btn--link btn--style-secondary btn--icon" type="button" data-cmd="more" aria-label="Ещё" aria-controls="navRowMenu" aria-expanded="false"><span class="btn__icon ico ico--20" aria-hidden="true">&#xE9D9;</span></button>');
+      const [del, more] = commands.children;
+      del.onclick = () => { iw.items.splice(i, 1); renderNavSettings(); };
+      line.dataset.index = i;
+      more.onclick = () => toggleNavMenu(more);
+      line.onmousedown = e => {
+        if (e.target.closest('[data-cmd]') || $('.tw-row__rename', line)) return;
+        const draft = iw;
+        reorderRows(e, line, 'y', moved => {
+          if (!moved || iw !== draft || !rows.isConnected) return;
+          iw.items = [...rows.children].map(n => iw.items[Number(n.dataset.index)]);
+          renderNavSettings();
+        });
+      };
+      line.append(label, commands);
+      rows.append(line);
+    });
+    const actions = el('div', 'nav-actions');
+    const style = 'nav-add btn btn--link btn--style-unaccented btn--size-xl';
+    const add = el('button', style, '+ Пункт');
+    add.type = 'button';
+    add.onclick = openPagePicker;
+    actions.append(add);
+    navSettings.append(actions);
+    $('#iwReset').disabled = JSON.stringify(iw.items) === JSON.stringify(navAt(iw.key));
+    $('#iwDone').disabled = !iw.items.length;
+    previewNavList(iwDraft().draft);
+  }
   function openItemWin(key) {
     closeOtherWindows();
     if (!plusMenu.hidden) closePlusMenu(); // два меню / окна сразу не открыты
@@ -3617,8 +3979,14 @@
     iw = { key, title: head ? d.head : it.title, level: it?.level ?? 1, pinned: !!it?.pinned, props, ...iwFromRight(right) };
     iw.start = iwState();
     iwTitle.textContent = iw.title;
-    iwTitle.contentEditable = 'plaintext-only';
-    renderItemWin();
+    iwTitle.contentEditable = it?.items ? 'false' : 'plaintext-only';
+    if (it?.items) {
+      iw.items = it.items.slice();
+      iwIcon.hidden = true;
+      $('.iw-blocks', itemWin).hidden = true;
+      navSettings.hidden = false;
+      renderNavSettings();
+    } else renderItemWin();
     itemWin.hidden = false;
     // левый край — в 8 от правого края виджета, верх — по верху виджета
     const r = stageRect($(`.sme-w[data-key="${key}"]`, editor));
@@ -3655,6 +4023,16 @@
   function closeItemWin() {
     if (!iw) return;
     if (pick?.anchor === iwIcon) closeIconPick();
+    if (iw.items) {
+      iwTitle.contentEditable = 'plaintext-only';
+      closePlusMenu();
+      closeNavMenu();
+      closePagePicker();
+      if (ed) previewNavList(ed.draft);
+      navSettings.hidden = true;
+      $('.iw-blocks', itemWin).hidden = false;
+      $('#iwDone').disabled = false;
+    }
     iw = null;
     closeIwMenu();
     itemWin.hidden = true;
@@ -3710,6 +4088,12 @@
   function iwDraft() {
     const { key } = iw;
     const title = iw.title.replace(/\s+/g, ' ').trim() || JSON.parse(iw.start)[0];
+    if (iw.items) {
+      const draft = cloneDraft(ed.draft);
+      const [c, i] = key.split(':').map(Number);
+      draft.cols[c][i] = navList(iw.items.slice());
+      return { draft, selKey: key };
+    }
     const right = iwRight();
     const draft = cloneDraft(ed.draft);
     let selKey = key;
@@ -3794,6 +4178,7 @@
     else renderEditor(); // виджет — снова из черновика
   });
   $('#iwReset').addEventListener('click', () => {
+    if (iw.items) { iw.items = navAt(iw.key).slice(); renderNavSettings(); return; }
     const [title, level, pinned, right, icon, props] = JSON.parse(iw.start);
     iwTitle.textContent = title;
     iwSet({ title, level, pinned, ...iwFromRight(right), nums: iw.nums, props, ...(iw.ae && { icon }) });
@@ -3855,7 +4240,7 @@
     else if (key.startsWith('col:')) {
       // пустая колонка — страница встаёт в неё и выделяется
       const c = +key.slice(4);
-      draft.cols[c] = [sub(title)];
+      draft.cols[c] = [separateItems() ? sub(title) : navList([sub(title)])];
       closePlusMenu();
       commit(draft);
       select(`${c}:0`);
@@ -3863,7 +4248,7 @@
     } else {
       const [c, i] = key.split(':').map(Number);
       const it = draft.cols[c][i];
-      draft.cols[c][i] = { ...sub(title, it.level), ...(it.pinned && { pinned: true }) };
+      draft.cols[c][i] = !separateItems() ? navList([sub(title)]) : { ...sub(title, it.level), ...(it.pinned && { pinned: true }) };
     }
     closePlusMenu();
     commit(draft);
@@ -3881,8 +4266,9 @@
   for (const box of [list, layer]) box.addEventListener('click', (e) => { if (e.target.closest('.sm-right--btn')) e.stopPropagation(); }, true);
 
   function openPlusMenu(owner, replace = null) {
+    closeWidgetPanel();
     // окно настроек пункта закрывается без сохранения (как по ✕); виджеты перерисовываются — плюс находим заново
-    if (iw) {
+    if (iw && !navSettings.contains(owner)) {
       const m = owner.classList.contains('sme-mk') && owner.className.match(/sme-mk--\w+/)[0];
       const w = m && owner.parentElement.closest('.sme-w');
       const li = owner.classList.contains('sme-list') ? [...smeCard.children].indexOf(owner) : -1;
@@ -3920,21 +4306,6 @@
 
   smePlus.addEventListener('click', () => (plusMenu.hidden ? openPlusMenu(smePlus) : closePlusMenu()));
   accPlus.addEventListener('click', () => (plusMenu.hidden ? openPlusMenu(accPlus) : closePlusMenu()));
-  // «Настройка меню»: команды пункта по ховеру — «Настроить» (окно настроек пункта, повторный клик закрывает) и «⋮» (меню команд пункта)
-  smeCard.addEventListener('click', (e) => {
-    const cmd = e.target.closest('.ms-cmd');
-    if (!cmd || !ed) return;
-    const key = cmd.closest('.sme-w').dataset.key;
-    if (cmd.classList.contains('ms-cmd--gear')) {
-      closeSmeMore();
-      if (iw && !iw.ae && iw.key === key) closeItemWin();
-      else { ed.selected = key; openItemWin(key); }
-      return;
-    }
-    if (!smeMore.hidden && smeMoreKey === key) { closeSmeMore(); return; }
-    closeSmeMore();
-    openSmeMore(cmd, key);
-  });
   smeCard.addEventListener('click', (e) => {
     const m = e.target.closest('.sme-mk') ?? (e.target.closest('.sme-empty__btn') && e.target.closest('.sme-list.is-empty'));
     if (m?.classList.contains('sme-mk--gap') && !e.target.closest('.sme-mk__dot')) return; // «Настройка меню»: пункт добавляет только плюс, не вся линия
@@ -3946,7 +4317,7 @@
   $('#plusMenuClose').addEventListener('click', closePlusMenu);
   plusSearch.addEventListener('input', renderPlusMenu);
   stage.addEventListener('mousedown', (e) => {
-    if (plusMenu.hidden || e.target.closest('#plusMenu') || e.target.closest('.sme-plus, .acc-plus, .sme-mk, .acc-gap,.sme-tb__btn--replace, .sme-list.is-empty .sme-empty__btn')) return;
+    if (plusMenu.hidden || e.target.closest('#plusMenu') || e.target.closest('.nav-add, .sme-plus, .acc-plus, .sme-mk, .acc-gap,.sme-tb__btn--replace, .sme-list.is-empty .sme-empty__btn')) return;
     closePlusMenu();
   }, true);
 
@@ -4009,7 +4380,7 @@
 
   // ---------- Тема оформления ----------
   // Готовые палитры: красят фон за контентом, аккордеон, подменю и акценты. Тема применяется сразу по клику на плашку,
-  // ✓ и ✕ просто закрывают панель. Цвета — с миниатюр макета (16090:237338), «Голубая» — с экрана 19270:30531 (gradient 1).
+  // ✓ и ✕ просто закрывают панель. Цвета — с миниатюр макета (16090:237338).
   // acc — фон аккордеона (null — прозрачный, в кружке шахматка), marker — акцент 1, accent2 — акцент 2, pv — цвета превью.
   // Аккордеон прозрачный, лежит на фоне страницы. Наведение и выбранный пункт — лёгкий оттенок акцента темы, не серый.
   // Цвета непрозрачные: под командами ✎ ⋮ текст пункта должен закрываться.
@@ -4029,11 +4400,9 @@
   const DARK_PAGE = { // тёмная страница: карточки, текст, скелетон
     '--c-surface': '#23303e', '--c-text': '#e9ebec', '--c-text-strong': '#e9ebec', '--c-name': '#a9bfd9', '--c-name2': '#8fb4e8', '--c-sum': '#c9d3e8',
     '--c-label': '#9aa6b4', '--c-link': '#6fa8ec', '--c-border': '#34465a', '--c-divider': '#34465a', '--c-row': '#2b3a4a',
-    '--c-sk': '#34465a', '--c-sk-row': '#2b3a4a', '--c-sk-pic': '#2b3a4a',
+    '--c-sk': '#34465a', '--c-sk-row': '#2b3a4a', '--c-sk-pic': '#2b3a4a', '--c-page': '#1d2834',
   };
   const THEMES = [
-    { id: 'blue', acc: null, marker: '#0c94ff', accent2: '#cc3d00', bg: 'linear-gradient(#f2f9ff, #f8f8f8 27.546%)', vars: light('#e8f1fb', '#eef5fd'), pv: { ...PV_LIGHT, sel: '#eef5fd' } },
-    { id: 'pink', acc: null, marker: '#ff4567', accent2: '#f6733c', bg: 'linear-gradient(#fff2f4, #f8f8f8 27.546%)', vars: light('#fbe9ed', '#fdf1f3'), pv: { ...PV_LIGHT, sel: '#fdf1f3' } },
     // под ЦУ — свой фон (Figma 16288:199296)
     { id: 'dark', acc: '#2c3e50', marker: '#0c94ff', accent2: '#cc3d00', vars: { '--cu-bg': '#ecedee' }, pv: PV_DARK },
     { id: 'gray-blue', acc: '#e9e9e9', marker: '#357ed0', accent2: '#cc3d00', vars: { ...GRAY, '--acc-item-hover': '#f2f2f2', '--acc-item-selected': '#dedede', '--acc-burger-hover': '#dedede', '--acc-bird-hover': '#dedede' }, pv: PV_GRAY },
@@ -4042,7 +4411,7 @@
       pv: { ...PV_DARK, line: '#505062', sel: '#161e34' } },
     { id: 'gray-pink', acc: '#e9e9e9', marker: '#ff4567', accent2: '#ff4567', vars: { ...GRAY, '--acc-item-hover': '#f2f2f2', '--acc-item-selected': '#dedede', '--acc-burger-hover': '#dedede', '--acc-bird-hover': '#dedede' }, pv: { ...PV_GRAY, title: '#ff4567' } },
     { id: 'gray-red', acc: '#f0f0f0', marker: '#cd3238', accent2: '#df1c33', vars: { ...GRAY, '--acc-item-hover': '#f8f8f8', '--acc-item-selected': '#e5e5e5', '--acc-burger-hover': '#e5e5e5', '--acc-bird-hover': '#e5e5e5' }, pv: { ...PV_GRAY, title: '#787878', line: '#d0d0d0' } },
-    { id: 'dark-full', acc: '#2c3e50', marker: '#0c93fe', accent2: '#ffcc99', bg: '#1d2834', vars: DARK_PAGE, pv: { ...PV_DARK, card: '#23303e', box: '#2b3a4a', top: '#2b3a4a' } },
+    { id: 'dark-full', acc: '#2c3e50', marker: '#0c93fe', accent2: '#ffcc99', vars: DARK_PAGE, pv: { ...PV_DARK, card: '#23303e', box: '#2b3a4a', top: '#2b3a4a' } },
     { id: 'graphite', acc: '#323232', marker: '#962147', accent2: '#962147',
       vars: { '--acc-item-hover': '#404040', '--acc-item-selected': '#222', '--acc-bird': '#fff', '--acc-bird-bg': '#962147', '--acc-text': '#e6e6e6', '--acc-icon': '#9c9c9c', '--acc-label': '#8c8c8c',
         '--acc-cmd-dots': '#7a7a7a', '--acc-plus': '#9c9c9c', '--acc-burger-hover': '#2a2a2a', '--acc-bird-hover': '#404040', '--submenu-bg': '#404040', '--submenu-item-hover': '#4e4e4e' },
@@ -4053,7 +4422,9 @@
         '--acc-burger-hover': '#cfdadb', '--acc-bird-hover': '#cfdadb', '--submenu-bg': '#eef3f3', '--submenu-item-hover': '#d8e1e2' },
       pv: { title: '#1b3e42', line: '#98aaac', icon: '#00282c', iconSel: '#00282c', sel: '#e6ecee' } },
   ];
-  const DEFAULT_BG = '#f8f8f8';
+  const DEFAULT_BG = '#dad9e0'; // фон за страницей; сама страница — --c-page (#f8f8f8)
+  // Свой фон за страницей (окно «Фон»): отдельная от темы настройка — смена фона не трогает тему, смена темы не трогает фон.
+  let pageBg = null;
   // Все токены, которые задаёт хоть одна тема, — чтобы при смене темы сбросить прежние.
   const THEME_PROPS = [...new Set(THEMES.flatMap((t) => Object.keys(themeVars(t))))];
   let themeId = 'dark';
@@ -4094,11 +4465,9 @@
     const e = { acc: t.acc, marker: t.marker, accent2: t.accent2, vars: t.vars };
     if (own.marker) e.marker = toCss(own.marker);
     if (own.accent2) e.accent2 = toCss(own.accent2);
-    // свой фон — страница светлая: тёмные карточки темы «на всю страницу» не берём; аккордеон и фон под ЦУ остаются от темы
-    if (own.bg) { e.bg = bgCss(own.bg); e.pvBg = bgPreview(own.bg); e.vars = Object.fromEntries(Object.entries(t.vars).filter(([k]) => !k.startsWith('--c-'))); }
     if (own.acc) {
       e.acc = toCss(own.acc);
-      const page = Object.fromEntries(Object.entries(t.vars).filter(([k]) => (!own.bg && k.startsWith('--c-')) || k === '--cu-bg'));
+      const page = Object.fromEntries(Object.entries(t.vars).filter(([k]) => k.startsWith('--c-') || k === '--cu-bg'));
       e.vars = { ...page, ...accVars(own.acc, own.marker ? own.marker.hex : t.marker) };
       // превью: цвета текста и иконок аккордеона под его новый фон
       e.pv = !e.vars['--acc-text'] ? PV_DARK : e.vars['--acc-text'] === '#000' ? { ...PV_LIGHT, sel: e.vars['--acc-item-selected'] } : PV_GRAY;
@@ -4109,7 +4478,7 @@
   function themeVars(t, e = effColors(t, {})) {
     return {
       ...e.vars,
-      '--acc-bg': e.acc ?? 'transparent', '--acc-marker': e.marker, '--accent2': e.accent2, '--content-bg': e.bg ?? t.bg ?? DEFAULT_BG,
+      '--acc-bg': e.acc ?? 'transparent', '--acc-marker': e.marker, '--accent2': e.accent2, '--content-bg': pageBg ? bgCss(pageBg) : DEFAULT_BG,
     };
   }
 
@@ -4117,14 +4486,17 @@
   function pvStyle(t, e = effColors(t, {})) {
     const v = { ...themeVars(t, e) };
     const p = e.pv ?? t.pv;
-    // фон-картинка: под страницей забеление 70%, как на сцене; аккордеон без цвета или белый 70% лежит на том же забелении
-    const img = /^url\(/.test(e.pvBg ?? '');
+    // фон-картинка видна только за страницей; аккордеон без цвета лежит на подложке страницы, как на сцене
+    const pvBg = pageBg ? bgPreview(pageBg) : null;
+    const img = /^url\(/.test(pvBg ?? '');
     const veilAcc = img && (v['--acc-bg'] === 'transparent' || v['--acc-bg'] === 'rgba(255, 255, 255, 0.7)');
     const pv = {
-      bg: e.pvBg ?? v['--content-bg'], veil: img ? 'rgba(255, 255, 255, .7)' : 'transparent', acc: veilAcc ? 'transparent' : v['--acc-bg'], sel: p.sel ?? v['--acc-item-selected'] ?? '#273748',
+      bg: pvBg ?? v['--content-bg'], veil: 'transparent', acc: veilAcc ? 'transparent' : v['--acc-bg'], sel: p.sel ?? v['--acc-item-selected'] ?? '#273748',
       bird: v['--acc-bird'] ?? e.marker, 'bird-bg': v['--acc-bird-bg'] ?? 'transparent',
       title: p.title, line: p.line, icon: p.icon, 'icon-sel': p.iconSel, marker: e.marker, accent2: e.accent2,
       card: p.card ?? '#fff', box: p.box ?? '#f4f4f4', top: p.top ?? '#fff',
+      // сама страница справа от аккордеона — --c-page темы, как на сцене; фон (и картинка) её не меняет
+      page: v['--c-page'] ?? '#f8f8f8',
     };
     return Object.entries(pv).map(([k, c]) => `--pv-${k}:${c}`).join(';');
   }
@@ -4132,7 +4504,7 @@
   // Превью 306×181: аккордеон (птичка, название, пункт, выбранный пункт с маркером) и страница (вкладка, карточка).
   function pvHTML(t, e) {
     return `<span class="tpv" style="${pvStyle(t, e)}">` +
-      '<i class="tpv__veil"></i><i class="tpv__acc"></i><i class="tpv__bird">&#xE9E2;</i><i class="tpv__title"></i>' +
+      '<i class="tpv__veil"></i><i class="tpv__page"></i><i class="tpv__acc"></i><i class="tpv__bird">&#xE9E2;</i><i class="tpv__title"></i>' +
       '<i class="tpv__dot" style="top:46px"></i><i class="tpv__line" style="top:54px;width:60px"></i>' +
       '<i class="tpv__sel"></i><i class="tpv__mark"></i><i class="tpv__dot" style="top:79px;background:var(--pv-icon-sel)"></i>' +
       '<i class="tpv__line" style="top:87px;width:34px"></i><i class="tpv__line tpv__a2" style="top:87px;left:84px;width:10px"></i><i class="tpv__line tpv__a1" style="top:87px;left:98px;width:10px"></i>' +
@@ -4146,12 +4518,6 @@
 
   // Кружки темы: цвет аккордеона (прозрачный — шахматка), «Акцентный» (рыжий, accent2), «Акцентный 2» (синий, marker).
   const swatchList = (t) => [t.acc, t.accent2, t.marker];
-  const COLOR_KEYS = ['acc', 'accent2', 'marker'];
-  // Кружок в шапке: «нет цвета» — перечёркнутый, полупрозрачный — шахматка; клик открывает окно выбора цвета.
-  const headSwatch = (c, key) => {
-    const alpha = c && /^rgba/.test(c);
-    return `<span class="swatch${c ? (alpha ? ' is-alpha' : '') : ' is-none'}" data-key="${key}"${c ? ` style="--c:${c}"` : ''}></span>`;
-  };
 
   const themePanel = $('#themePanel');
   const themeBtn = $('#themeBtn');
@@ -4160,10 +4526,13 @@
   const tpUserGrid = $('#tpUserGrid');
   const tileHTML = (id, t, e = effColors(t, {})) =>
     `<button class="tp-tile" type="button" data-theme="${id}"><span class="tp-tile__wrap">` +
-    `<span class="tp-tile__sw">${[e.acc, e.accent2, e.marker].map((c) => (c ? `<i${/^rgba/.test(c) ? ' class="is-alpha"' : ''} style="--c:${c}"></i>` : '<i class="is-none"></i>')).join('')}</span>` +
     `<span class="tp-tile__pv">${pvHTML(t, e)}</span>` +
     '<span class="tp-tile__check"><span class="ico24">&#xE616;</span></span></span></button>';
-  tpGrid.innerHTML = THEMES.map((t) => tileHTML(t.id, t)).join('');
+  // плашки системных тем перерисовываются в paintTheme: в превью виден текущий фон
+  const renderSystemTiles = () => {
+    tpGrid.innerHTML = THEMES.map((t) => tileHTML(t.id, t)).join('');
+    for (const b of tpGrid.children) b.classList.toggle('is-active', b.dataset.theme === themeId);
+  };
 
   // Пользовательская тема (Figma 18321:16888): одна; появляется, как только цвета перенастроены в окне выбора цвета,
   // и дальше обновляется при каждой перенастройке. Группа «Пользовательские» — над «Системными», плитка без подписи.
@@ -4205,7 +4574,12 @@
     const e = effColors(t);
     for (const p of THEME_PROPS) stage.style.removeProperty(p);
     for (const [p, v] of Object.entries(themeVars(t, e))) stage.style.setProperty(p, v);
-    $('#themeSwatches').innerHTML = [e.acc, e.accent2, e.marker].map((c, i) => headSwatch(c, COLOR_KEYS[i])).join('');
+    renderSystemTiles();
+    renderUserTheme();
+    // двойной кружок «Темы»: слева цвет аккордеона (прозрачный — белая половина), справа «Акцентный 2»
+    const dot = $('#themeDot');
+    dot.style.setProperty('--dot-l', e.acc || '#fff');
+    dot.style.setProperty('--dot-r', e.marker || '#fff');
     paintBg(t);
     // по наведению — кнопка «Настроить» (Figma 16360:50515); клик — расширенные настройки
     $('#tpBig').innerHTML = pvHTML(t, e) + '<span class="tp-setup"><span class="ico24">&#xE660;</span>Настроить</span>';
@@ -4246,7 +4620,8 @@
     if (tile) applyTheme(tile.dataset.theme);
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !bgWin.hidden) closeBgWin();
+    if (e.key === 'Escape' && !bgUpMenu.hidden) closeUpMenu();
+    else if (e.key === 'Escape' && !bgWin.hidden) closeBgWin();
     else if (e.key === 'Escape' && !colorWin.hidden) closeColorWin();
     else if (e.key === 'Escape' && !themePanel.hidden) closeThemePanel();
   });
@@ -4303,7 +4678,7 @@
     cwOrig = cwCurrent();
     cwSnap = JSON.stringify({ themeId, userTheme });
     // окно — над своим кружком: левый край на 23px левее нажатого кружка
-    const sw = stageRect(anchor ?? $(`#themeSwatches .swatch[data-key="${key}"]`));
+    const sw = stageRect(anchor ?? themeBtn);
     colorWin.hidden = false;
     colorWin.style.left = Math.round(Math.max(0, Math.min(sw.left + sw.width / 2 - 37, 1600 - colorWin.offsetWidth))) + 'px';
     colorWin.style.top = anchor ? Math.round(Math.max(0, sw.top + sw.height / 2 - 22)) + 'px' : '0';
@@ -4314,10 +4689,6 @@
   // валик в шапке редактора аккордеона — то же окно, что и первый кружок «Темы» (цвет аккордеона); повторный клик закрывает
   aeTheme.addEventListener('click', () => (aeTheme.classList.contains('is-active') ? closeColorWin() : openColorWin('acc', aeTheme)));
 
-  $('#themeSwatches').addEventListener('click', (e) => {
-    const sw = e.target.closest('.swatch');
-    if (sw) openColorWin(sw.dataset.key);
-  });
   $('#cwPresets').addEventListener('click', (e) => {
     const sw = e.target.closest('.cw-sw');
     if (!sw) return;
@@ -4355,14 +4726,16 @@
   $('#cwClose').addEventListener('click', closeColorWin);
 
   // ---------- Фон (Figma 16385:63244, верхняя строка 16385:63266) ----------
-  // Свой фон хранится в custom.bg и, как свои цвета, делает тему пользовательской; выбор системной темы возвращает фон темы.
-  // Фон не меняет цвет аккордеона и фон под ЦУ — они остаются от темы (или свои). Картинка: под серединой и информерами
-  // забеление 70%, поля по бокам — картинка как есть.
-  // {kind: 'color', hex, a} · {kind: 'grad', c} — от акцента 10% к #f8f8f8 · {kind: 'img', i, fx} — fx: настройки «Картинки».
-  const BG_GRADS = ['#943253', '#f16767', '#e59545', '#e5cb45', '#009918', '#0c94ff', '#326194', '#4c3294', '#943288'];
-  const BG_COLORS = ['#ffe3ec', '#ffe5e3', '#fff1e3', '#fffbe3', '#e3ffe8', '#e3faff', '#e3f1ff', '#eae3ff', '#ffe3fa', '#ededed'];
+  // Свой фон хранится в pageBg, отдельно от темы: не делает тему пользовательской, выбор темы его не сбрасывает.
+  // Фон не меняет цвет аккордеона и фон под ЦУ — они остаются от темы (или свои). Картинка видна только за страницей:
+  // страница остаётся цвета темы (--c-page).
+  // {kind: 'color', hex, a} · {kind: 'grad', c} — от акцента 10% к фону по умолчанию (DEFAULT_BG) · {kind: 'img', i, fx} — fx: настройки «Картинки».
+  const BG_COLORS = [
+    '#e35a4a', '#943253', '#4c3294', '#943288', '#e59545', '#e5cb45', '#009918', '#26b6d4', '#326194', '#999999',
+    '#ffe5e3', '#ffe3ec', '#eae3ff', '#ffe3fa', '#fff1e3', '#fffbe3', '#e3ffe8', '#e3faff', '#e3f1ff', '#ededed',
+  ];
   const BG_IMGS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `assets/img/bg/0${n}.jpg`);
-  const FX_DEFAULT = { op: 100, blur: 0, con: 100, sat: 100, temp: 0 };
+
   // Ползунки «Картинки»: диапазон и единица; 0 у контраста и насыщенности — серое / плоское, 100 — как в оригинале.
   const FX = [
     { key: 'op', name: 'Прозрачность', min: 0, max: 100, unit: '%' },
@@ -4385,26 +4758,19 @@
     if (b.kind === 'grad') return `linear-gradient(${gradTop(b)}, rgba(248, 248, 248, 0)), ${DEFAULT_BG}`;
     return bgCss(b);
   }
-  // Текущий фон: свой или фон темы (градиент темы «Голубая» / «Розовая» — начало градиента из её bg)
+  // Текущий фон за страницей: свой или DEFAULT_BG. Тема его не задаёт — это отдельная настройка (окно «Фон»).
   function curBg() {
-    if (custom.bg) return custom.bg;
-    const bg = baseTheme().bg ?? DEFAULT_BG;
-    const m = /^linear-gradient\((#[0-9a-f]{6})/i.exec(bg);
-    return m ? { kind: 'grad', top: m[1] } : { kind: 'color', hex: bg, a: 100 };
+    return pageBg ?? { kind: 'color', hex: DEFAULT_BG, a: 100 };
   }
 
   function paintBg(t) {
     const b = curBg();
     const img = b.kind === 'img';
-    const sw = $('#bgSwatch');
-    sw.className = 'swatch' + (img ? ' is-img' : b.kind === 'color' && b.a < 100 ? ' is-alpha' : '');
-    sw.style.setProperty('--c', img ? `url(${BG_IMGS[b.i]})` : custom.bg ? bgPreview(b) : t.bg ?? DEFAULT_BG);
     stage.classList.toggle('is-bg-img', img);
-    // аккордеон белый 70%, как задаёт картинка (не перекрашен), — его забеление входит в общий слой под контентом (styles.css).
-    // Аккордеон без цвета лежит на том же забелении, что и контент: картинка под ним тоже под белым 70%.
     const acc = custom.acc ?? baseColor(t.acc);
     const clear = !acc.hex || acc.a === 0;
-    stage.classList.toggle('is-acc-veil', img && (clear || (acc.hex === '#ffffff' && acc.a === 70)));
+    // аккордеон без цвета лежит на подложке страницы (--c-page темы), а не на фоне за страницей — и с картинкой тоже
+    stage.classList.toggle('is-acc-veil', clear);
     stage.classList.toggle('is-acc-clear', img && clear);
     if (!img) { for (const p of ['--bg-img', '--bg-op', '--bg-filter', '--bg-tint']) stage.style.removeProperty(p); return; }
     const f = b.fx;
@@ -4420,35 +4786,27 @@
   const bgBtn = $('#bgBtn');
   const bgHex = $('#bgHex');
   const bgAlpha = $('#bgAlpha');
+  // палитра фона: 20 цветов, 2 ряда по 10 — насыщенные и светлые
   $('#bgPresets').innerHTML =
-    BG_GRADS.map((c) => `<button class="cw-sw is-grad" type="button" data-grad="${c}" style="--c:${rgba(c, .1)}" aria-label="Градиент"></button>`).join('') +
-    [DEFAULT_BG, ...BG_COLORS].map((h) => `<button class="cw-sw" type="button" data-hex="${h}" style="--c:${h}" aria-label="${h}"></button>`).join('');
-  $('#bgCat').innerHTML = BG_IMGS.map((src, i) =>
-    `<button class="bg-tile" type="button" data-img="${i}" style="--img:url(${src})" aria-label="Картинка ${i + 1}"><span class="bg-tool"><span class="ico">&#xE660;</span></span></button>`).join('');
-
-  // Новый фон: аккордеон не трогаем; тема становится пользовательской.
-  function setBg(b) {
-    custom.bg = b;
-    saveUserTheme();
-    paintTheme();
-    bgRender(true);
-  }
+    BG_COLORS.map((h) => h
+      ? `<span class="cw-sw" role="img" style="--c:${h}" aria-label="${h}"></span>`
+      : '<span class="cw-sw is-clear" role="img" aria-label="Прозрачный"></span>').join('');
   // Настройки картинки меняются без сброса аккордеона
   function setFx(key, v, typed) {
-    custom.bg = { ...custom.bg, fx: { ...custom.bg.fx, [key]: v } };
-    saveUserTheme();
+    pageBg = { ...pageBg, fx: { ...pageBg.fx, [key]: v } };
     paintTheme();
     fxRender(typed ? key : null);
   }
 
-  function bgRender(fields) {
+  function bgRender() {
     const b = curBg();
     bgWin.dataset.kind = b.kind;
     const pill = $('#bgPill');
-    pill.className = 'cw-pill' + (b.kind === 'img' ? ' is-img' : '');
-    pill.style.setProperty('--c', b.kind === 'img' ? `url(${BG_IMGS[b.i]})` : bgPreview(b));
+    const alpha = b.kind === 'color' && b.a < 100;
+    pill.className = 'cw-pill' + (b.kind === 'img' ? ' is-img' : alpha ? ' is-alpha' : '');
+    pill.style.setProperty('--c', b.kind === 'img' ? `url(${BG_IMGS[b.i]})` : alpha ? toCss(b) : bgPreview(b));
     if (b.kind === 'grad') $('#bgGradFrom').textContent = (b.c ? mixHex(DEFAULT_BG, b.c, .1) : b.top).slice(1).toUpperCase();
-    if (fields && b.kind === 'color') { bgHex.value = b.hex.slice(1).toUpperCase(); bgAlpha.value = b.a; }
+    if (b.kind === 'color') { bgHex.value = b.hex.slice(1).toUpperCase(); bgAlpha.value = b.a; }
   }
 
   // «Картинка»: превью и ползунки
@@ -4457,30 +4815,42 @@
     '<span class="bg-slider"><i class="bg-slider__fill"></i><i class="bg-slider__thumb"></i></span>' +
     `<span class="bg-num${x.unit ? '' : ' no-unit'}"><input type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="${x.name}"><span>${x.unit}</span></span></div>`).join('');
   function fxRender(skipInput) {
-    const f = custom.bg.fx;
+    const f = pageBg.fx;
     for (const x of FX) {
       const row = $(`[data-fx="${x.key}"]`, bgWin);
       row.style.setProperty('--k', (f[x.key] - x.min) / (x.max - x.min));
       if (skipInput !== x.key) $('input', row).value = f[x.key];
     }
   }
+  // тумблер в шапке: «Цвет» — значение и палитра, «Картинка» — настройки картинки
+  function setBgTab(tab) {
+    for (const b of $('#bgTabs').children) {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on);
+    }
+  }
   function openPic() {
-    if (custom.bg?.kind !== 'img') return;
+    if (pageBg?.kind !== 'img') return;
     bgWin.classList.add('is-pic');
-    $('#bgTitle').textContent = 'Картинка';
-    $('#bgPicPv').style.setProperty('--img', `url(${BG_IMGS[custom.bg.i]})`);
+    setBgTab('img');
+    $('#bgPicPv').style.setProperty('--img', `url(${BG_IMGS[pageBg.i]})`);
     fxRender();
   }
   function closePic() {
     bgWin.classList.remove('is-pic');
-    $('#bgTitle').textContent = 'Фон';
+    setBgTab('color');
   }
-
+  // меню «Загрузить» — поверх окна фона, пока картинка фоном не задана
+  const bgUpMenu = $('#bgUpMenu');
+  function closeUpMenu() { bgUpMenu.hidden = true; }
+  $('#bgUpClose').addEventListener('click', closeUpMenu);
   function openBgWin() {
     closeOtherWindows();
     closePopups();
-    closePic();
-    bgRender(true);
+    closeUpMenu();
+    bgRender();
+    if (pageBg?.kind === 'img') openPic(); else closePic(); // открывается на вкладке текущего фона
     // окно встаёт левым краем по левому краю кнопки «Фон», верх — по верху шапки
     const r = stageRect(bgBtn);
     bgWin.hidden = false;
@@ -4489,6 +4859,7 @@
     bgBtn.classList.add('is-active');
   }
   function closeBgWin() {
+    closeUpMenu();
     bgWin.hidden = true;
     bgBtn.classList.remove('is-active');
   }
@@ -4496,37 +4867,6 @@
   bgBtn.addEventListener('click', () => (bgWin.hidden ? openBgWin() : closeBgWin()));
   $('#bgDone').addEventListener('click', closeBgWin);
   $('#bgClose').addEventListener('click', closeBgWin);
-  $('#bgBack').addEventListener('click', closePic);
-  $('#bgPresets').addEventListener('click', (e) => {
-    const sw = e.target.closest('.cw-sw');
-    if (!sw) return;
-    // заготовленный цвет или градиент применяется и сразу закрывает окно; картинка — нет (у неё есть настройки)
-    setBg(sw.dataset.grad ? { kind: 'grad', c: sw.dataset.grad } : { kind: 'color', hex: sw.dataset.hex, a: 100 });
-    closeBgWin();
-  });
-  // клик по картинке — поставить её фоном (настройки сбрасываются для новой картинки); карандаш на картинке — ещё и открыть «Картинку»
-  $('#bgCat').addEventListener('click', (e) => {
-    const tile = e.target.closest('.bg-tile');
-    if (!tile) return;
-    const i = +tile.dataset.img;
-    if (!(custom.bg?.kind === 'img' && custom.bg.i === i)) setBg({ kind: 'img', i, fx: { ...FX_DEFAULT } });
-    if (e.target.closest('.bg-tool')) openPic();
-  });
-  bgHex.addEventListener('input', () => {
-    const v = '#' + bgHex.value.trim().replace(/^#/, '');
-    if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) return;
-    const hex = (v.length === 4 ? '#' + [...v.slice(1)].map((x) => x + x).join('') : v).toLowerCase();
-    const b = curBg();
-    setBg({ kind: 'color', hex, a: b.kind === 'color' ? b.a : 100 });
-  });
-  bgAlpha.addEventListener('input', () => {
-    bgAlpha.value = bgAlpha.value.replace(/\D/g, '');
-    if (bgAlpha.value === '') return;
-    const b = curBg();
-    setBg({ kind: 'color', hex: b.hex, a: Math.min(100, +bgAlpha.value) });
-  });
-  for (const input of [bgHex, bgAlpha]) input.addEventListener('blur', () => bgRender(true));
-
   // Ползунки: нажатие и перетаскивание; поле справа — ввод числа
   $('#bgFx').addEventListener('pointerdown', (e) => {
     const slider = e.target.closest('.bg-slider');
@@ -4536,7 +4876,7 @@
       const r = slider.getBoundingClientRect();
       const k = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
       const v = Math.round(x.min + k * (x.max - x.min));
-      if (v !== custom.bg.fx[x.key]) setFx(x.key, v);
+      if (v !== pageBg.fx[x.key]) setFx(x.key, v);
     };
     slider.setPointerCapture(e.pointerId);
     move(e);
@@ -4551,7 +4891,7 @@
     if (!/^-?\d+$/.test(input.value)) return;
     setFx(x.key, Math.min(x.max, Math.max(x.min, +input.value)), true);
   });
-  $('#bgFx').addEventListener('focusout', () => { if (custom.bg?.kind === 'img') fxRender(); });
+  $('#bgFx').addEventListener('focusout', () => { if (pageBg?.kind === 'img') fxRender(); });
 
   // ---------- Отмена / повтор в шапке конструктора ----------
   // История — снимки всего, что пользователь меняет на странице: вид аккордеона, логотип, позиционирование, «Информеры»,
@@ -4565,7 +4905,7 @@
   // Только изменения: свёрнут ли аккордеон, какая вкладка активна, что выделено и какие окна открыты — не пишется.
   const snapshot = () => JSON.stringify({
     submenuTrigger: settings.submenuTrigger,
-    logo, align: state.align, informers: state.informers, themeId, userTheme,
+    logo, align: state.align, informers: state.informers, themeId, userTheme, pageBg,
     tabs, tabsAdded: stage.classList.contains('tabs-added'),
     sections: SECTIONS.map((s) => ({ id: s.id, title: s.title, short: s.short, customIcon: s.customIcon ?? null, pinned: !!s.pinned,
       head: s.submenu.head ?? null, headRight: s.submenu.headRight ?? null, headPageId: s.submenu.headPageId ?? null, noHead: !!s.submenu.noHead, cols: s.submenu.cols })),
@@ -4611,19 +4951,20 @@
     if (s.informers !== state.informers) informers.click();
     // тема: системная или пользовательская со своими цветами и фоном; открытые окна цвета и фона — по новым цветам
     userTheme = s.userTheme;
+    pageBg = s.pageBg ?? null;
     applyTheme(s.themeId);
     if (!colorWin.hidden) cwRender(true);
     if (!bgWin.hidden) {
-      if (custom.bg?.kind === 'img') { $('#bgPicPv').style.setProperty('--img', `url(${BG_IMGS[custom.bg.i]})`); fxRender(); }
+      if (pageBg?.kind === 'img') { $('#bgPicPv').style.setProperty('--img', `url(${BG_IMGS[pageBg.i]})`); fxRender(); }
       else closePic();
-      bgRender(true);
+      bgRender();
     }
     // вкладки
     // активная вкладка остаётся, если она есть в восстановленных
     tabs = s.tabs;
     if (!findTab(activeTab)) activeTab = tabs[0].id;
     stage.classList.toggle('tabs-added', s.tabsAdded);
-    if (!s.tabsAdded) selectTabs(false);
+    if (!s.tabsAdded) closeTabMenus();
     renderTabs();
     // разделы; открытый пункт подменю, которого больше нет, снимается
     // список разделов — по снимку (добавленные «+» шапки аккордеона уходят и возвращаются)
@@ -4660,4 +5001,5 @@
   renderAccordion();
   applyView();
   resetHistory();
+  setEditorOnly();
 })();

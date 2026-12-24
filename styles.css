@@ -3,8 +3,9 @@
 @font-face { font-family: "Inter"; font-weight: 100 900; font-style: normal; font-display: block; src: url("assets/fonts/Inter/Inter-roman.var.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 100 900; font-style: italic; font-display: block; src: url("assets/fonts/Inter/Inter-italic.var.woff2") format("woff2"); }
 @font-face { font-family: "Accordion-Font"; src: url("assets/fonts/Accordion-Font.ttf") format("truetype"); font-display: block; }
-@font-face { font-family: "cbuc-icons"; src: url("assets/fonts/cbuc-icons.ttf") format("truetype"); font-display: block; }
-@font-face { font-family: "cbuc-icons24"; src: url("assets/fonts/cbuc-icons24.ttf") format("truetype"); font-display: block; }
+/* иконки — из ui-kit 1.20.1 (fonts/, CbucIcons 1.6.3 из Saby): все прежние коды на месте, глифы новые */
+@font-face { font-family: "cbuc-icons"; src: url("assets/fonts/cbuc-icons-main.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "cbuc-icons24"; src: url("assets/fonts/cbuc-icons24-main.ttf") format("truetype"); font-display: block; }
 
 /* ---------- Токены (значения из Figma) ---------- */
 :root {
@@ -74,8 +75,8 @@
   --rp-hover: #f9f9f9;          /* background/navigation_hover_background-color */
   --rp-accent: #db4200;
 
-  /* фон контента — задаётся темой оформления: при смене фона тема меняет --content-bg и --cu-bg вместе */
-  --content-bg: #f8f8f8;                     /* фон за контентом: цвет или картинка, например url(...) center / cover #f8f8f8 */
+  --content-bg: #dad9e0; /* поля вокруг страницы */
+  --c-page: #f8f8f8; /* подложка страницы в светлой теме */
   --under-content: rgba(255, 255, 255, 0);   /* настройка-интерфейса/цвет-под-контентом (под информерами) */
   --cu-bg: transparent;                      /* настройка-интерфейса/цвет-цу — под ЦУ виден фон темы */
 
@@ -147,6 +148,14 @@ ul { list-style: none; margin: 0; padding: 0; }
 .theme-btn:hover { background: var(--pill-hover); }
 .theme-btn:has(.is-active) { background: var(--pill-active); }
 .theme-btn__label { display: flex; align-items: center; height: 28px; padding: 0 6px 0 10px; }
+/* «Тема»: двойной кружок слева от подписи, кликается и ховерится вся кнопка целиком */
+.theme-btn--theme { align-items: center; padding: 1px; }
+.theme-btn--theme.is-active { background: var(--pill-active); }
+.theme-btn--theme .theme-btn__label { padding: 0 10px 0 6px; }
+.theme-dot {
+  flex: none; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--swatch-border);
+  background: linear-gradient(to right, var(--dot-l, #fff) 50%, var(--dot-r, #fff) 50%);
+}
 .swatches { display: flex; align-items: center; }
 /* кружок: при наведении растёт до 32px на месте, поверх соседей (Figma 16369:59560) */
 .swatch { position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 1px solid var(--swatch-border); margin-right: -4px; transition: transform .12s; }
@@ -154,9 +163,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .swatch:last-child { margin-right: 0; }
 /* без цвета (прозрачный аккордеон) — белый круг, перечёркнутый справа сверху влево вниз (Figma «нет фона»);
    шахматка — только для полупрозрачного цвета (.is-alpha, пока ни в одной теме) */
-.swatch.is-none, .tp-tile__sw i.is-none { background: linear-gradient(to bottom right, transparent calc(50% - .5px), #d2d6da calc(50% - .5px), #d2d6da calc(50% + .5px), transparent calc(50% + .5px)), #fff; }
-.swatch.is-alpha, .tp-tile__sw i.is-alpha { background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#d2d6da 0 25%, #fff 0 50%) 50% 50% / 8px 8px; }
-.tp-tile__sw i.is-alpha { background-size: auto, 6px 6px; }
+.swatch.is-none { background: linear-gradient(to bottom right, transparent calc(50% - .5px), #d2d6da calc(50% - .5px), #d2d6da calc(50% + .5px), transparent calc(50% + .5px)), #fff; }
+.swatch.is-alpha { background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#d2d6da 0 25%, #fff 0 50%) 50% 50% / 8px 8px; }
 
 .lang-btn { height: 30px; padding: 0 10px; align-items: center; transition: background-color .12s; }
 .lang-btn:hover, .lang-btn.is-active { background: var(--pill-hover); }
@@ -538,20 +546,11 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tabs-w { position: relative; flex: none; align-self: flex-end; z-index: 2; cursor: default; user-select: none; }
 .tabs-w::after { content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-radius: 2px; pointer-events: none; }
 .tabs-w:hover::after { border-color: var(--info-border-soft); }
-.tabs-w.is-selected::after { border-color: var(--info-border); }
 .tabs-w .pg-tab { cursor: pointer; }
 .tabs-w .pg-tab.is-dragging { opacity: .6; }
 /* тулбар — всегда по левому краю виджета */
-.tabs-w__toolbar { position: absolute; left: 0; right: 0; top: -40px; display: none; pointer-events: none; }
-.tabs-w.is-selected .tabs-w__toolbar { display: flex; }
-.tabs-w__bar {
-  display: flex; flex: none; align-items: flex-start; direction: ltr; pointer-events: auto;
-  background: var(--pill-bg); border: 1px solid rgba(123, 98, 248, .2); border-radius: 6px; box-shadow: 0 0 8px rgba(0, 0, 0, .06);
-}
-.tabs-w__btn { display: flex; align-items: center; padding: 4px 6px; transition: background-color .12s; }
-.tabs-w__btn .ico24 { padding-bottom: 1px; }
-.tabs-w__btn--del .ico24 { color: #c2140a; } /* icon/danger_icon-color — как удаление в списке окна «Вкладки» */
-.tabs-w__btn:hover, .tabs-w__btn.is-active { background: var(--pill-hover); } /* наведения в макете нет — как у кнопок шапки */
+.tabs-w__toolbar { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: none; pointer-events: none; }
+.tabs-w__bar { flex: none; direction: ltr; pointer-events: auto; }
 /* правка названия по второму клику на активную вкладку — без подчёркивания, только каретка (всегда чёрная) */
 .pg-tab__text.is-editing { outline: none; cursor: text; user-select: text; caret-color: #000; }
 
@@ -780,6 +779,19 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 /* «Магазин» (Figma 16041:47582): список категорий 220 + превью виджетов 350 (картинка из макета) */
 .rp-win--shop { width: 574px; }
+.stage:has(.sm-editor:not([hidden])) .right-panel { pointer-events: none; }
+.rp-win--shop:not(.is-panel) > .tp-side { display: none; }
+.rp-win--shop.is-panel {
+  inset: 0 0 0 auto;
+  z-index: 60;
+  width: 626px;
+  padding-right: 52px;
+  border-radius: 0;
+  box-shadow: -6px 0 22px rgba(0, 0, 0, .11), -2px 0 8px rgba(0, 0, 0, .02);
+}
+.rp-win--shop.is-panel > .tp-side { position: absolute; inset: 0 0 0 auto; padding-block: 6px 8px; }
+.rp-win--shop.is-panel .rp-win__head { padding: 0 12px 0 16px; }
+.rp-win--shop.is-panel .rp-find { width: 184px; height: 24px; }
 .rp-plus { flex: none; height: 24px; padding: 0 10px; margin-left: -6px; display: flex; align-items: center; border-radius: 100px; background: rgba(51, 51, 51, .05); }
 .rp-filter-ico { flex: none; margin-left: auto; width: 32px; height: 32px; padding-top: 1px; margin-right: -8px; color: var(--label); }
 .rp-find.rp-find--shop { margin-left: 0; }
@@ -796,8 +808,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 .rp-cat.is-selected .rp-cat__name { font-weight: 600; }
 .rp-cat__count { flex: none; font-size: 14px; letter-spacing: -.1974px; color: #8991a9; }
 /* превью из макета обрезано на 726px — виджет «Отчеты» (Figma 19259:36760) кладём отдельной картинкой с 700px; низ обрезает окно */
-.rp-shop__pv { flex: none; position: relative; align-self: flex-start; height: 868px; }
-.rp-shop__reports { position: absolute; left: 12px; top: 607px; width: 326px; height: 261px; display: flex; flex-direction: column; background: #f8f8f8; box-shadow: 0 0 0 12px #f8f8f8; }
+/* Обрезаем заголовок, встроенный в изображение превью. */
+.rp-shop__pv { flex: none; position: relative; align-self: flex-start; height: 876px; margin-top: -31px; clip-path: inset(35px 0 0); }
+.rp-shop__reports { position: absolute; left: 12px; top: 615px; width: 326px; height: 261px; display: flex; flex-direction: column; background: #f8f8f8; box-shadow: 0 0 0 12px #f8f8f8; }
 .rp-sw__title { font-size: 14px; letter-spacing: -.1974px; line-height: 17px; }
 .rp-sw__desc { margin-top: 4px; font-size: 12px; letter-spacing: -.1692px; line-height: 15px; color: #999; }
 .rp-sw__pv { position: relative; margin-top: 8px; height: 202px; overflow: hidden; border: 1px solid rgba(0, 0, 0, .05); border-radius: 8px; background: #ecebe9; }
@@ -808,7 +821,16 @@ ul { list-style: none; margin: 0; padding: 0; }
 .rp-wz:hover { border-color: rgba(123, 98, 248, .4); }
 .rp-wz__plus { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 36px; height: 36px; padding-bottom: 1px; border-radius: 18px; background: #eeebff; color: #5a49ab; display: none; }
 .rp-wz:hover .rp-wz__plus { display: flex; }
-.rp-shop__preview { display: block; }
+/* Верхний ряд превью растянут с 32 до 40 px. Остальная часть изображения сохраняет масштаб. */
+.rp-shop__pv::before {
+  content: "";
+  position: absolute;
+  top: 35px;
+  width: 350px;
+  height: 40px;
+  background: url(assets/img/shop-preview.png) no-repeat 0 -43.75px / 350px 791.25px;
+}
+.rp-shop__preview { display: block; transform: translateY(8px); clip-path: inset(67px 0 0); }
 
 /* поле «Найти» в шапке «Данных» (статика) */
 .rp-find {
@@ -870,6 +892,9 @@ ul { list-style: none; margin: 0; padding: 0; }
   flex-direction: column; gap: 6px; padding: 12px 8px; background: #fff; border-radius: 8px; box-shadow: var(--win-shadow);
 }
 .acc-more__sub::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 8px; } /* мостик: ховер не теряется по пути */
+.acc-more__move.opens-left .acc-more__sub { left:auto; right:calc(100% + 8px); }
+.acc-more__move.opens-left .acc-more__sub::before { left:auto; right:-8px; }
+.acc-more__move.opens-left .acc-more__arrow .ico { transform:rotate(180deg); }
 .acc-more__move:hover { background: var(--menu-item-hover); }
 .acc-more__move:hover .acc-more__sub { display: flex; }
 .acc-more__sub .acc-more__item:hover { background: var(--menu-item-hover); }
@@ -955,7 +980,7 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 .kind-cal__grid > span { display: flex; align-items: center; justify-content: center; }
 .kind-cal__wd { font-size: 15px; color: color-mix(in srgb, var(--acc-text) 40%, transparent); padding-bottom: 2px; }
 .kind-cal__day { border-radius: 14px; }
-.kind-cal__day:hover { background: var(--submenu-item-hover); }
+
 .kind-cal__day.is-other { color: color-mix(in srgb, var(--acc-text) 50%, transparent); }
 .kind-cal__day.is-weekend { color: var(--accent); }
 .submenu--narrow .kind-cal, .submenu--panel .kind-cal { margin-left: 6px; } /* без отступа под иконку, как у пунктов */
@@ -964,11 +989,11 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 /* сводная «Виды подменю и пунктов»: на всю сцену поверх всего, фон как у конструктора; подменю в потоке, без кликов */
 .kinds { display: none; position: absolute; inset: 0; z-index: 45; align-items: flex-start; gap: 48px; padding: 48px; background: var(--ctor-bg); }
 .stage[data-scenario="submenu-kinds"] #submenuKinds,
-.stage[data-scenario="submenu-editor"] #editorOnly,
+.stage:is([data-scenario="submenu-editor"], [data-scenario="separate"]) #editorOnly,
 .stage[data-scenario="experiment"] #editorPair,
 .stage[data-scenario="menu-setup"] #menuSetup { display: flex; }
 /* «Редактор подменю»: редактор и его всплывашки — поверх фона сценария */
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) .sm-editor { z-index: 46; }
+.stage:is(:is([data-scenario="submenu-editor"], [data-scenario="separate"]), [data-scenario="experiment"], [data-scenario="menu-setup"]) .sm-editor { z-index: 46; }
 /* слева рантайм, справа дизайнтайм (сам редактор лежит поверх, под подписью) — по обе стороны от середины сцены */
 .editor-only { padding-top: 120px; }
 .editor-only > * { flex: 1; }
@@ -1027,11 +1052,11 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 .sme-empty__btn:hover .ico24 { color: #313e78; } /* ховерится только иконка, не вся ячейка */
 .sme-stub { outline: none; }
 .sme-stub { height: 53px; min-width: 210px; } /* как карточка с одним виджетом (6 + 39 + 6 + рамки) — окно не прыгает по высоте */
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) :is(.icon-pick, .item-win) { z-index: 47; }
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) :is(.plus-menu, .iw-menu) { z-index: 48; } /* меню — поверх окна настроек пункта */
+.stage:is(:is([data-scenario="submenu-editor"], [data-scenario="separate"]), [data-scenario="experiment"], [data-scenario="menu-setup"]) :is(.icon-pick, .item-win) { z-index: 47; }
+.stage:is(:is([data-scenario="submenu-editor"], [data-scenario="separate"]), [data-scenario="experiment"], [data-scenario="menu-setup"]) :is(.plus-menu, .iw-menu) { z-index: 48; } /* меню — поверх окна настроек пункта */
 /* меню «⋯» виджета (из тулбара или из «⋮» команд пункта) — поверх редактора и фона сценария */
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) #smeMore { z-index: 48; }
-.stage:is([data-scenario="submenu-editor"], [data-scenario="experiment"], [data-scenario="menu-setup"]) .confirm-layer { z-index: 48; }
+.stage:is(:is([data-scenario="submenu-editor"], [data-scenario="separate"]), [data-scenario="experiment"], [data-scenario="menu-setup"]) #smeMore { z-index: 48; }
+.stage:is(:is([data-scenario="submenu-editor"], [data-scenario="separate"]), [data-scenario="experiment"], [data-scenario="menu-setup"]) .confirm-layer { z-index: 48; }
 /* «Настроить» — кнопка-ссылка label внизу аккордеона по центру, 8 от низа. В «Общем демо» появляется по долгому наведению на меню
    (курсор задержался на аккордеоне 0,5 с), уходит вместе с курсором; пока открыт редактор аккордеона — видна.
    Иконка 16 и отступ 4, текст 14; цвет — из макета: label #8991a9; по наведению цвет не меняется, текст подчёркивается.
@@ -1192,6 +1217,9 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 .lw-action:hover .lw-action__cmds { opacity: 1; }
 
 /* меню «Иконка» */
+.icon-menu.publish-menu { width: max-content; }
+.publish-menu .icon-menu__title { white-space: nowrap; }
+
 .icon-menu {
   position: absolute; z-index: 30; width: 210px; display: flex; flex-direction: column; padding: 8px 0;
   background: #fff; border-radius: 8px; box-shadow: var(--win-shadow);
@@ -1238,10 +1266,16 @@ button.sm-head:hover .sm-head__title { background: var(--submenu-item-hover); }
 /* правка названия (Figma butxp53vLxrXFluHM61BfU 17493:35508): текст hover_text-color, под ним линия unaccented_hover_border-color */
 .sme-title.is-editing { color: #575757; background: linear-gradient(#8f99a3, #8f99a3) bottom / 100% 1px no-repeat; text-overflow: clip; user-select: text; caret-color: var(--text); }
 .sme-plus {
-  width: 40px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; padding-bottom: 2px;
+  width: 40px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center;
   background: #fff; border: 1px solid var(--pale-border); border-radius: 100px; transition: background-color .12s;
 }
-.sme-plus:hover { background: var(--pill-bg); }
+.sme-plus .ico24 { padding-bottom: 2px; line-height: normal; color: #333; }
+.sme-plus:is(:hover, :active, .is-active) {
+  box-shadow: 0 0 var(--blur-shadow-blur_d, 6px) var(--color-shadow-color_d, #0000001a);
+}
+.sme-plus:is(:active, .is-active) { background: #eff1f5; }
+.sme-plus:disabled { background: transparent; border-color: #e4e4e4; box-shadow: none; }
+.sme-plus:disabled .ico24 { color: #ccc; }
 .sme-head__right { flex: none; width: 184px; height: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .sme-cmds { display: flex; align-items: center; gap: 8px; }
 /* глифы ↶ ↷ ↺ в шрифте стоят на одной линии (центры 11.9 / 11.9 / 12.1 при высоте 24) — без смещений */
@@ -1336,6 +1370,10 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .sme-card:not(.is-registry) .sme-list:hover:not(.has-selected) > .sme-mk,
 .sme-w.is-selected > .sme-mk, .sme-mk.is-active { display: flex; }
 /* в реестре плюсы сверху и снизу — и по ховеру виджета, не только у выделенного */
+/* Сохраняем область прокрутки карточки при появлении маркеров. */
+.sme-card.is-registry:not(.is-menu-setup) .sme-w > :is(.sme-mk--top, .sme-mk--bottom) { display: flex; visibility: hidden; }
+.sme-card.is-registry:not(.is-menu-setup) .sme-w:is(:hover, .is-selected) > :is(.sme-mk--top, .sme-mk--bottom),
+.sme-card.is-registry:not(.is-menu-setup) .sme-w > :is(.sme-mk--top, .sme-mk--bottom).is-active { visibility: visible; }
 .sme-card.is-registry .sme-w:hover > .sme-mk { display: flex; }
 /* Реестр («Общее демо», «Подменю → Редактор»): новая колонка — плюсы по краям карточки (без выделения карточки).
    При перетаскивании за левый / правый край карточки — та же рамка и вертикальная линия у края (как линия вставки) */
@@ -1462,16 +1500,48 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .stage.is-ae-sub #smEditor { z-index: 26; }
 .stage.is-ae-sub #accEditor { pointer-events: none; }
 
-/* плавающий тулбар выделенного виджета (Figma rHabzni5OI5D4fxBLQdj2m 131:17364): над виджетом по левому краю.
-   Кнопки — Bricks/button info (854:7089), удаление — Bricks/deleteButton info (870:26168): при наведении фон info_hover */
-.sme-tb {
-  position: absolute; left: -1px; top: -41px; z-index: 3; display: flex; overflow: hidden;
-  background: var(--pill-bg); border: 1px solid rgba(123, 98, 248, .2); border-radius: 8px; box-shadow: 0 0 8px rgba(0, 0, 0, .06);
+/* UI Kit toolbar — токены стандартной темы для локальной копии компонента */
+.tb {
+  --offset-offset_s: 8px;
+  --background-info_hover_background-color: #eeebff;
+  --background-info_active_background-color: #e1dbff;
+  --icon-icon-color: #333333;
+  --icon-info_icon-color: #5a49ab;
+  --border-border-color: #eaeaea;
+  --offset-offset_3xs: 2px;
+  --border-radius-border-radius_m: 12px;
+  --background-background-color: #ffffff;
+  --blur-shadow-blur_c: 8px;
+  --color-shadow-color_c: #0000000f;
+  --icon-secondary_icon-color: #656c87;
+  --border-info_border-color: #7b62f8;
+  --border-unaccented_border-color: #d2d6da;
+  --background-info_background-color: #f8f7ff;
+  --background-contrast-pale_color: #3333330d;
+  --background-same-info_active_same_background-color: #d4ccff;
+  --background-same-info_hover_same_background-color: #e1dbff;
+  --background-same-info_same_background-color: #eeebff;
+  --background-contrast-pale_active_color: #33333326;
+  --background-unaccented_background-color: #f8f8f8;
+  --background-same-success_hover_same_background-color: #e0f5e0;
+  --background-same-success_active_same_background-color: #d5f1d5;
+  --icon-success_icon-color: #298e3c;
+  --background-success_hover_background-color: #ebffee;
+  --border-success_border-color: #50ce68;
+  --background-same-success_same_background-color: #ecf9ec;
+  --offset-offset_2xs: 4px;
+  --inline_height-inline_height_xl: 32px;
+  --text-text-color: #000000;
+  --font-font-family-default: "Inter";
+  --font-font-size-font-size_m: 14px;
+  --font-font-weight-regular: 400;
+  --icon-danger_icon-color: #c2140a;
+  --icon-icon_size-icon-size_m: 24px;
+  --icon-font-family-m_icon_font-family: "cbuc-icons24";
+  --icon-icon_size-icon-size_s: 16px;
+  --icon-font-family-s_icon_font-family: "cbuc-icons";
 }
-.sme-tb__btn { display: flex; align-items: center; padding: 4px 6px; transition: background-color .12s; }
-.sme-tb__btn:hover { background: var(--pill-hover); }
-.sme-tb__btn .ico24 { padding-bottom: 1px; }
-.sme-tb__btn--del .ico24 { color: #c2140a; } /* icon/danger_icon-color */
+.sme-tb { position: absolute; left: -1px; bottom: calc(100% + var(--offset-offset_s)); z-index: 3; }
 .sme-tb__btn--replace .ico24 { font-family: "cbuc-icons"; font-size: 16px; } /* «Заменить» — значок «Обновить» 16 (две стрелки, cbuc-icons) по центру места 24, как у соседних кнопок */
 .sme-w__text { min-width: 1px; outline: none; white-space: pre; }
 .sme-w__text[contenteditable="plaintext-only"] { cursor: text; }
@@ -1501,7 +1571,7 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .pm-ico { color: #8991a9; }
 .pm-ico--col { flex: none; font-size: 16px; width: 16px; height: 16px; } /* иконка «Добавить колонку» (Figma 9eLwMJLQCwT0xHKviN2j1P 18577:20780), по размеру значков меню */
 .pm-sep { flex: none; margin: 8px 12px 4px; height: 20px; background: linear-gradient(rgba(0, 0, 0, .04), rgba(0, 0, 0, .04)) center / 100% 1px no-repeat; }
-.sme-plus.is-active { background: var(--pill-bg); }
+
 
 /* подтверждение «Сохранить изменения?» (Figma nuC4KFMiS36uDWDUp9wKGl 4064:21938) */
 .confirm-layer { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; }
@@ -1637,7 +1707,7 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 /* Справа на всю высоту сцены: слева шапка и белая карточка с темами, справа колонка 52 с ✕ и информерами */
 .theme-panel {
   position: absolute; z-index: 22; right: 0; top: 0; bottom: 0; width: 550px; display: flex;
-  background: #ecedee; box-shadow: -6px 0 22px rgba(0, 0, 0, .11), -2px 0 8px rgba(0, 0, 0, .02);
+  background: var(--background-unaccented_background-color); box-shadow: -6px 0 22px rgba(0, 0, 0, .11), -2px 0 8px rgba(0, 0, 0, .02);
 }
 .theme-panel[hidden] { display: none; }
 .tp-main { flex: 1 0 0; min-width: 0; display: flex; flex-direction: column; }
@@ -1648,8 +1718,10 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
   background: #fff; border-radius: 0 8px 0 0; box-shadow: 0 0 8px rgba(0, 0, 0, .06);
 }
 .tp-card::-webkit-scrollbar { display: none; }
-.tp-big { height: 181.333px; display: flex; justify-content: center; }
-.tp-big__frame { position: relative; width: 306px; height: 181.333px; overflow: hidden; border: 1px solid #eaeaea; border-radius: 6px; }
+/* большое превью на всю ширину карточки (474): 306×181 × 1.5425 внутри рамки 1px; до «Системные» 24px (6 + 8 + 10) */
+.tp-big { position: relative; padding-bottom: 6px; }
+.tp-big__frame { position: relative; display: block; height: 281.7px; overflow: hidden; border: 1px solid #eaeaea; border-radius: 8px; }
+.tp-big__frame > .tpv { transform: scale(1.5425); transform-origin: 0 0; }
 /* «Настроить» — кнопка translucent по центру превью, видна по наведению (Figma 16360:50512) */
 .tp-setup {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 16px;
@@ -1660,19 +1732,19 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .tp-big__frame:hover .tp-setup { opacity: 1; }
 .tp-group { position: sticky; top: -12px; z-index: 1; height: 46px; padding: 8px 0 6px; background: #fff; }
 .tp-group span { display: block; padding: 10px 0 5px; font-size: 12px; font-weight: 600; line-height: 1.4; letter-spacing: -.1692px; text-transform: uppercase; color: #000; }
-.tp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 12px; }
+/* поля −4px гасят padding плашек: рамки плашек встают по краям большого превью и подписи группы */
+.tp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 -4px; padding-bottom: 12px; }
 .tp-group[hidden], .tp-grid[hidden] { display: none; }
 
-/* плашка темы: кружки (аккордеон, акцент 1, акцент 2) и превью; ховер — рамка, выбранная — рамка и галочка */
+/* плашка темы: только превью (2 в ряд); в покое тонкая рамка, ховер — синяя рамка, выбранная — рамка и галочка */
 .tp-tile { display: block; min-width: 0; padding: 4px; text-align: left; }
 .tp-tile__wrap { position: relative; display: block; overflow: hidden; border-radius: 8px; }
-.tp-tile__wrap::after { content: ""; position: absolute; inset: 0; border: 2px solid transparent; border-radius: 8px; pointer-events: none; }
+.tp-tile__wrap::after { content: ""; position: absolute; inset: 0; border: 1px solid #eaeaea; border-radius: 8px; pointer-events: none; }
+.tp-tile:hover .tp-tile__wrap::after, .tp-tile.is-active .tp-tile__wrap::after { border-width: 2px; }
 .tp-tile:hover .tp-tile__wrap::after, .tp-tile.is-active .tp-tile__wrap::after { border-color: var(--info-border); }
 .tp-tile.is-active { cursor: default; }
-.tp-tile__sw { display: flex; padding: 4px 0 4px 6px; }
-.tp-tile__sw i { width: 16px; height: 16px; margin-right: -4px; border: 1px solid #d0d0d0; border-radius: 17px; background: var(--c); }
-.tp-tile__pv { display: block; height: 88.9px; overflow: hidden; } /* превью 306×181 × .4902 → ширина плашки 150 (карточка 474 / 3 − 8) */
-.tp-tile__pv .tpv { transform: scale(.4902); transform-origin: 0 0; }
+.tp-tile__pv { display: block; height: 138.1px; overflow: hidden; } /* превью 306×181 × .7614 → ширина плашки 233 ((карточка 474 + 8) / 2 − 8) */
+.tp-tile__pv .tpv { transform: scale(.7614); transform-origin: 0 0; }
 .tp-tile__check {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 100px;
   display: none; align-items: center; justify-content: center; background: #265fa1;
@@ -1684,6 +1756,7 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .tpv { position: relative; display: block; width: 306px; height: 181.333px; overflow: hidden; background: var(--pv-bg); }
 .tpv > i { position: absolute; display: block; }
 .tpv__veil { inset: 0; background: var(--pv-veil); }
+.tpv__page { left: 128px; top: 0; right: 0; bottom: 0; background: var(--pv-page); }
 .tpv__acc { left: 0; top: 0; width: 128px; height: 100%; background: var(--pv-acc); }
 .tpv__bird { left: 13px; top: 11px; width: 22px; height: 22px; border-radius: 50%; background: var(--pv-bird-bg); font: normal 22px/22px "cbuc-icons24"; color: var(--pv-bird); text-align: center; }
 .tpv__title { left: 46px; top: 19px; width: 52px; height: 7px; border-radius: 4px; background: var(--pv-title); }
@@ -1787,20 +1860,27 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 #themeSwatches .swatch { cursor: pointer; }
 
 /* ---------- Окно «Фон» (Figma 16385:63244) и «Картинка» (16385:62903) ---------- */
-/* «Фон»: подпись и кружок — одна кнопка, наведение на подпись увеличивает и кружок */
-.theme-btn--bg { cursor: pointer; }
-.theme-btn--bg:hover .swatch, .theme-btn--bg.is-active .swatch { z-index: 1; transform: scale(1.142857); }
+/* «Фон»: иконка заливки и подпись — одна кнопка, ховерится весь бабл */
+.theme-btn--bg { align-items: center; padding: 1px; }
+.theme-btn--bg .theme-btn__label { padding: 0 10px 0 2px; }
+.theme-btn--bg .theme-btn__ico { flex: none; width: 28px; height: 28px; } /* иконка в квадрате 28 — высота бабла как у «Темы» */
 .theme-btn--bg.is-active { background: var(--pill-active); }
 .swatch.is-img, .cw-pill.is-img { background: var(--c) center / cover; }
 .bg-win { width: 362px; }
-.bg-win .cw-title { padding-left: 16px; }
-.bg-back { display: none; flex: none; width: 28px; height: 28px; margin: 0 -10px 0 8px; align-self: center; border-radius: 50%; align-items: center; justify-content: center; background: #fff; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .1)); transition: filter .12s; }
-.bg-back img { display: block; margin-right: 1px; }
-.bg-back:hover { filter: drop-shadow(0 0 3px rgba(0, 0, 0, .1)) brightness(.97); }
-.bg-win.is-pic .bg-back { display: flex; }
-/* «Картинка»: заголовок по центру кнопки «‹» */
-.bg-win.is-pic .cw-title { align-self: center; padding-bottom: 0; line-height: 28px; }
-.bg-clip { color: #ccc; }
+.bg-win .cw-title { flex: none; align-self: center; padding: 0 0 0 16px; line-height: 28px; }
+/* тумблер «Цвет / Картинка» в шапке — как .pge-tumbler в ui-kit (components/pg-editors) */
+.bg-mid { flex: 1 1 auto; display: flex; align-items: center; padding-left: 8px; }
+.pge-tumbler { display: flex; gap: var(--offset-offset_3xs); padding: 1px; border-radius: 999px; background: var(--background-contrast-pale_color); }
+.pge-tumbler__item {
+  display: flex; align-items: center; height: 26px; padding: 0 var(--offset-offset_m); border-radius: 999px;
+  font-size: var(--font-font-size-font-size_l); color: var(--text-label_contrast_text-color); white-space: nowrap; cursor: pointer;
+}
+.pge-tumbler__item:not(.is-active):hover { color: var(--text-text-color); }
+.pge-tumbler__item.is-active {
+  background: var(--background-background-color); color: var(--text-text-color); cursor: default;
+  box-shadow: 0 0 var(--blur-shadow-blur_d) var(--color-shadow-color_d);
+}
+/* вкладки окна: «Цвет» — значение и палитра; «Картинка» (.is-pic) — настройки картинки, если она задана фоном */
 .bg-pic, .bg-win.is-pic .bg-main { display: none; }
 .bg-win.is-pic .bg-pic { display: flex; }
 /* верхняя строка: цвет — HEX и прозрачность, градиент — «# начало → F8F8F8», картинка — только превью */
@@ -1814,9 +1894,23 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .bg-win .cw-presets { padding-top: 10px; }
 .bg-more { display: flex; gap: 21px; margin-top: 20px; padding-left: 0; }
 .bg-more span { color: #313e78; }
-.bg-win .cw-sw.is-grad { background: linear-gradient(var(--c), rgba(248, 248, 248, 0)), #fff; }
+/* прозрачный — шахматка (в палитре и в превью при прозрачности < 100%); «+» — другой цвет */
+.bg-win .cw-sw.is-clear { background: repeating-conic-gradient(#d2d6da 0 25%, #fff 0 50%) 50% 50% / 8px 8px; }
+.bg-win .cw-sw.is-add { position: relative; border-color: transparent; background: none; }
+.bg-win .cw-sw.is-add::before, .bg-win .cw-sw.is-add::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 2px; margin: -1px 0 0 -7px; border-radius: 1px; background: #5f6b8a; }
+.bg-win .cw-sw.is-add::after { transform: rotate(90deg); }
 /* каталог картинок 2 × 4 по 163 × 91, без прокрутки; по наведению — карандаш (открывает «Картинку») */
-.bg-cat { display: grid; grid-template-columns: repeat(2, 163px); grid-auto-rows: 91px; gap: 8px; padding: 12px; }
+/* меню «Загрузить» поверх окна фона (как в Saby): пункты и коллекция, прокручивается под шапкой меню */
+.bg-up-menu { top: 0; left: 0; width: 346px; z-index: 2; padding-bottom: 0; } /* левый верхний угол — по углу окна фона */
+.bg-cat { max-height: 600px; overflow-y: auto; scrollbar-width: none; padding: 0 0 12px; }
+.bg-cat::-webkit-scrollbar { display: none; }
+/* отступы — как в меню «⋮» аккордеона (.acc-more): плашка пункта 8 от краёв меню, в пункте 12 слева и 16 справа, иконка 24 + 8 */
+.bg-up .icon-menu__item { padding: 0 16px 0 12px; }
+/* рубрики — под текстом пунктов: 8 + 12 + 24 + 8 = 52 слева, справа — по краю плашки пункта (8) */
+.bg-coll { display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 0 52px; }
+.bg-coll__group { display: flex; flex-direction: column; gap: 6px; }
+.bg-coll__name { font-size: 15px; line-height: 1.4; letter-spacing: -.2115px; color: var(--label); }
+.bg-coll .bg-tile { display: block; width: 100%; height: 77px; }
 .bg-tile { position: relative; border: 1px solid #eaeaea; border-radius: 8px; overflow: hidden; background: #fff var(--img) center / cover; transition: border-color .12s; }
 .bg-tile:hover { border-color: #d2d6da; }
 .bg-tile .bg-tool { position: absolute; right: 5px; top: 5px; opacity: 0; transition: opacity .12s, background-color .12s, box-shadow .12s; }
@@ -1856,23 +1950,26 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .bg-num span { width: 11px; line-height: 24px; }
 .bg-num.no-unit span { visibility: hidden; }
 
-/* Фон-картинка: лежит под контентом отдельным слоем (на нём фильтры «Картинки»); контент, ЦУ и информеры — под забелением 70% */
-.stage.is-bg-img .content { isolation: isolate; }
+/* Фон-картинка: лежит под контентом отдельным слоем (на нём фильтры «Картинки»); страница (контент, ЦУ, информеры) закрывает её подложкой --c-page темы */
+.content { isolation: isolate; }
 .stage.is-bg-img .content::before {
   content: ''; position: absolute; inset: -40px; z-index: -1; pointer-events: none;
   background: var(--bg-tint, linear-gradient(transparent, transparent)), var(--bg-img) center / cover; background-blend-mode: soft-light, normal; opacity: var(--bg-op, 1); filter: var(--bg-filter, none);
 }
-/* Забеление 70% — одним слоем под серединой и информерами (и под аккордеоном, пока он белый 70%, .is-acc-veil): у отдельных
+/* «Растянуть»: аккордеон — часть страницы, картинки под ним нет (иначе она проступает по его краям — полоска 1px слева и сглаживание
+   при масштабировании сцены); под ним остаётся полоса --acc-under, как без картинки */
+.stage.is-bg-img:not(.is-aligned) .content::before { clip-path: inset(0 0 0 calc(40px + var(--acc-gap))); }
+/* Подложка страницы (--c-page темы; фон-картинка её не меняет — картинка видна только за страницей) — одним слоем под серединой и информерами (и под аккордеоном, пока он белый 70%, .is-acc-veil): у отдельных
    полупрозрачных подложек при масштабировании сцены на стыках (дробные пиксели) проступали светлые полосы. */
-.stage.is-bg-img .content::after {
-  content: ''; position: absolute; top: 0; bottom: 0; z-index: -1; pointer-events: none; background: rgba(255, 255, 255, .7);
+.content::after {
+  content: ''; position: absolute; top: 0; bottom: 0; z-index: -1; pointer-events: none; background: var(--c-page);
   left: calc(var(--acc-gap) + var(--align-shift)); width: calc(var(--mid) + 322px);
 }
-.stage.is-bg-img.is-acc-veil .content::after { left: calc(1px + var(--align-shift)); width: calc(var(--acc-gap) + var(--mid) + 321px); }
+.stage.is-acc-veil .content::after { left: calc(1px + var(--align-shift)); width: calc(var(--acc-gap) + var(--mid) + 321px); }
 /* аккордеон лежит на общем забелении; раскрытая по ховеру панель — поверх середины, ей нужна своя подложка */
 .stage.is-bg-img.is-acc-veil .accordion:not(.is-panel-open) { background: none; }
-/* аккордеон без цвета: раскрытой панели над серединой нужна своя подложка — забеление 70% с размытием контента под ней */
-.stage.is-bg-img.is-acc-clear .accordion.is-panel-open { background: rgba(255, 255, 255, .7); backdrop-filter: blur(20px); }
+/* аккордеон без цвета: раскрытой панели над серединой нужна своя подложка — цвет страницы темы */
+.stage.is-bg-img.is-acc-clear .accordion.is-panel-open { background: var(--c-page); backdrop-filter: blur(20px); }
 
 /* ---------- Окно настроек пункта подменю (Figma 9eLwMJLQCwT0xHKviN2j1P 18562:24378) ---------- */
 /* поверх редактора подменю (25) и его щита; выпадающие списки окна — выше (mw-menu, 30) */
@@ -1933,7 +2030,8 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .iw-tumbler button.is-on { background: #fff; color: var(--text); filter: drop-shadow(0 0 3px rgba(0, 0, 0, .1)); cursor: default; }
 
 /* ⚙ тулбара виджета, пока открыто окно настроек */
-.sme-tb__btn.is-active { background: var(--pill-active); }
+.tb__btn.is-active { --tb-bg: var(--tb-sel); --tb-ic: var(--tb-sel-ic); }
+.tb__btn.is-active:hover { --tb-bg: var(--tb-sel-hover); --tb-ic: var(--tb-ic-def); }
 /* элемент справа у виджетов редактора («Общее демо», «Подменю → Редактор») — как в подменю, на светлой карточке */
 .sme-w .sm-right { padding-left: 12px; }
 /* счётчики у пунктов пока скрыты — в редакторе подменю и в подменю аккордеона (стрелка и «+» справа остаются; в сводной «Виды подменю» — видны) */
@@ -2043,3 +2141,133 @@ body.is-sme-dragging, body.is-sme-dragging * { cursor: move !important; }
 .mob-logo__bird .logo-img { width: 24px; height: 24px; }
 .mob-logo__saby { display: flex; color: #000; }
 .mob-logo__saby svg { width: 57.84px; height: 28.58px; }
+.rp-win--shop:not(.has-calendar) .rp-calendar-results,
+.rp-win--shop.has-calendar > .rp-shop:not(.rp-calendar-results),
+.rp-win--shop.has-calendar .rp-filter-ico { display: none; }
+.rp-win--shop.has-calendar .rp-find--shop { margin-left: auto; color: #000; justify-content: space-between; }
+.rp-find--shop:enabled { cursor: pointer; }
+.rp-win--shop.is-panel .close-btn { border-radius: 50%; background: rgba(51, 51, 51, .05); }
+.rp-win--shop.is-panel .close-btn:hover { background: rgba(51, 51, 51, .1); }
+.rp-find--shop img { margin-left: auto; }
+.rp-find--shop .ico { margin: 0 3px 0 7px; color: #656c87; }
+.rp-find--shop:enabled { position: relative; }
+.rp-win--shop:not(.has-calendar) .rp-find--shop:enabled::after,
+.rp-calendar-preview::after {
+  content: "";
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(102, 204, 204, .5);
+  pointer-events: none;
+}
+.rp-win--shop:not(.has-calendar) .rp-find--shop:enabled::before,
+.rp-calendar-preview::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(50% + 2px);
+  right: 17px;
+  width: 16px;
+  height: 16px;
+  background: url(assets/img/click-cursor.svg) center no-repeat;
+  pointer-events: none;
+}
+.rp-calendar-preview::after { right: 49px; top: 77px; }
+.rp-calendar-preview::before { right: 42px; top: 79px; }
+.rp-calendar-list { width: 350px; padding: 10px 12px; font-size: 16px; }
+.rp-calendar-result { display: block; width: 100%; margin-top: 8px; text-align: left; font-size: 14px; cursor: pointer; }
+.rp-calendar-result mark { background: #fffbdc; }
+.rp-calendar-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 126px;
+  margin-top: 8px;
+  background: white;
+  border: 1px solid #eaeaea;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.rp-calendar-result:hover .rp-wz__plus { display: flex; }
+.rp-calendar-result:hover .rp-calendar-preview { border-color: rgba(123, 98, 248, .4); }
+.rp-calendar-preview .kind-cal { transform: scale(.5); margin: 0; pointer-events: none; --acc-text: #333; }
+.sme-w.sme-w--calendar { height: auto; padding: 4px; justify-content: center; }
+.sme-w--calendar .kind-cal { margin: 0; --acc-text: var(--text); }
+#smEditor:has(.sme-w--calendar) { max-height: 900px; }
+#smEditor:has(.sme-w--calendar) .sme-head { flex: none; }
+#smeCard:has(.sme-w--calendar) { overflow-y: auto; scrollbar-width: none; }
+
+.sme-w.sme-w--nav { height:auto; display:block; padding:0; }
+.nav-line { display:flex; align-items:center; min-height:39px; padding:0 9px 0 10px; }
+.nav-line--sub { padding-left:20px; }
+.sme-w--nav .nav-line { pointer-events:none; }
+.nav-settings { max-height:740px; overflow:auto; display:block; }
+.nav-settings { padding-inline:0; }
+.nav-settings .tw-row, .nav-actions .nav-add { height:39px; font-size:16px; }
+.nav-settings .tw-row__text { font:inherit; }
+.nav-settings .tw-row__cmds { right:4px; background:#f3f4f8; box-shadow:0 0 8px 6px #f3f4f8; }
+.nav-settings .tw-row:has(:focus-visible, [aria-expanded="true"]) { background:#f3f4f8; }
+.nav-settings .tw-row:has(:focus-visible, [aria-expanded="true"]) .tw-row__cmds { opacity:1; }
+.nav-settings .tw-row__cmd.btn { min-width:24px; padding:0; background:transparent; box-shadow:none; }
+.nav-settings .tw-row__cmd.btn > .btn__icon { color:var(--btn-ic); }
+.nav-actions { display:flex; align-items:center; gap:12px; padding:0 12px; }
+
+.item-win:has(.nav-settings:not([hidden])) { min-width:360px; }
+.iw-title[contenteditable="false"] { background:none; cursor:default; max-width:none; }
+
+.nav-settings .tw-row:has(.tw-row__rename) { background: #f3f4f8; cursor: default; padding-right: 4px; padding-left: 8px; }
+.nav-settings .tw-row:has(> :is(.tabs__icon, .tw-row__icon-button) + .tw-row__rename) { padding-left: var(--offset-offset_m); }
+.nav-settings .tw-row > :is(.tabs__icon, .tw-row__icon-button):has(+ .tw-row__rename) { margin-inline-end: var(--offset-offset_2xs); }
+.nav-settings .tw-row__rename { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.nav-settings .tw-row__rename button { flex: none; }
+.nav-settings .tw-row__rename .tw-row__cmd { margin-left: 6px; }
+.nav-settings .tw-row__rename .tw-row__cmd--save { margin-left: 0; padding-bottom: 1px; background: rgba(51, 51, 51, .05); }
+.nav-settings .tw-row__rename .tw-row__cmd--save:hover { background: rgba(51, 51, 51, .1); }
+.nav-settings .tw-row__cmd--save .ico, .tw-row__cmd--save:hover .ico { color: #298e3c; }
+.nav-settings .tw-row__input {
+  min-width: 0; flex: 1; height: 24px; padding: 0 4px; border: 0; outline: none;
+  background: #fff; font: inherit; font-size: 14px; letter-spacing: -.1974px; color: var(--text);
+}
+#navRowMenu { z-index:49; }
+#navRowMenu .tab-dots__list { padding:12px 8px; }
+#navRowMenu .tab-dots__delete { color:#c2140a; }
+#navRowMenu [hidden] { display:none; }
+
+.nav-rows:has(.is-dragging) .tw-row { background:#fff; cursor:grabbing; }
+.nav-rows:has(.is-dragging) .tw-row .tw-row__cmds { opacity:0; pointer-events:none; }
+
+.page-layer { position:absolute; inset:0; z-index:100; }
+.page-layer[hidden], .page-apply[hidden] { display:none; }
+.page-picker { position:absolute; inset:0 0 0 auto; display:flex; background:#f8f8f8; color:var(--text); box-shadow:-6px 0 22px #0000001c,-2px 0 8px #00000005; }
+.page-picker__main { display:flex; flex-direction:column; width:500px; }
+.page-picker header { display:flex; align-items:center; gap:12px; height:46px; flex:none; padding-left:12px; }
+.page-picker strong { font-size:20px; font-weight:600; letter-spacing:-.3px; }
+.page-search { flex:1; max-width:260px; background:white; border:1px solid #e1e4eb; border-radius:14px; padding:0 12px; color:#b6bccb; font-size:14px; line-height:22px; cursor:text; }
+.page-search:hover { border-color:#aab3c8; }
+.page-apply { border:1px solid #ff7033; border-radius:16px; height:24px; padding:0 12px; background:white; font-size:15px; }
+.page-apply:hover { background:#fff1e9; }
+.page-picker .close-btn { border-radius:50%; background:#3333330d; }
+.page-picker .close-btn:hover { background:#3333331a; }
+.page-tree { flex:1; min-height:0; overflow:auto; scrollbar-width:none; overscroll-behavior:contain; background:white; padding:5px 0 12px; font-size:16px; letter-spacing:-.2256px; }
+.page-tree::-webkit-scrollbar { display:none; }
+.page-group { display:flex; align-items:center; min-height:31px; padding:0 16px 0 20px; gap:4px; cursor:default; list-style:none; }
+.page-group .ico { color:var(--label); }
+.page-group .ico::before { content:"\e9c2"; padding-bottom:1px; }
+.page-company[open] .ico::before { content:"\e9c1"; }
+.page-group--filled .ico::before { content:"\e96e"; font-size:12px; }
+.page-company summary { cursor:pointer; }
+.page-company summary::-webkit-details-marker { display:none; }
+.page-group:hover, .page-option:hover { background:var(--menu-item-hover); }
+.page-option { display:flex; align-items:flex-start; gap:43px; padding:5px 16px 5px 4px; position:relative; cursor:pointer; min-height:31px; line-height:21px; }
+.page-option small { display:block; font-size:13px; color:var(--label); line-height:16px; }
+.page-option input { appearance:none; width:13px; height:13px; flex:none; margin:4px 0 0; cursor:pointer; background:url('assets/img/sales-unchecked.svg') center/contain no-repeat; }
+.page-option input:not(:checked) { opacity:0; }
+.page-option:hover input, .page-option:focus-within input { opacity:1; }
+.page-option:hover input:not(:checked) { background-image:url('assets/img/sales-unchecked-hover.svg'); }
+.page-option input:checked { background-image:url('assets/img/sales-checked.svg'); }
+.page-option:hover input:checked { background-image:url('assets/img/sales-checked-hover.svg'); }

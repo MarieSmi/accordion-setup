@@ -11,10 +11,11 @@
   <!-- кнопки ui-kit: иконки-ссылки команд пункта в «Настройке меню» (все токены кнопки есть в tokens.css 1.0.0) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/MarieSmi/ui-kit@1.19.0/components/button/button.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assets/toolbar.css">
 </head>
 <body>
   <div class="viewport">
-    <div class="stage tabs-added" id="stage" data-scenario="demo">
+    <div class="stage tabs-added" id="stage" data-scenario="submenu-editor" data-variant="ready">
 
       <!-- Шапка конструктора -->
       <header class="ctor-header">
@@ -27,16 +28,14 @@
 
         <div class="ctor-header__center">
           <div class="ctor-header__colors">
-            <!-- «Тема» открывает панель тем; кружки (цвет аккордеона, «Акцентный», «Акцентный 2») рисует app.js по выбранной теме -->
-            <div class="pill-group theme-btn">
-              <button class="theme-btn__label" type="button" id="themeBtn">Тема</button>
-              <span class="swatches" id="themeSwatches"></span>
-            </div>
-            <!-- «Фон»: подпись и кружок открывают окно фона; наведение на подпись подсвечивает и кружок -->
-            <div class="pill-group theme-btn theme-btn--bg" id="bgBtn">
-              <button class="theme-btn__label" type="button">Фон</button>
-              <span class="swatches"><span class="swatch" id="bgSwatch" style="--c:#f8f8f8"></span></span>
-            </div>
+            <!-- «Тема»: весь бабл — одна кнопка, открывает панель тем; двойной кружок (слева цвет аккордеона, справа «Акцентный 2») красит app.js -->
+            <button class="pill-group theme-btn theme-btn--theme" type="button" id="themeBtn">
+              <span class="theme-dot" id="themeDot"></span><span class="theme-btn__label">Тема</span>
+            </button>
+            <!-- «Фон»: как «Тема» — весь бабл одна кнопка, иконка заливки (cbuc-icons E664) слева от подписи, ховерится вся кнопка; открывает окно фона -->
+            <button class="pill-group theme-btn theme-btn--bg" type="button" id="bgBtn">
+              <span class="ico theme-btn__ico">&#xE664;</span><span class="theme-btn__label">Фон</span>
+            </button>
           </div>
 
           <div class="ctor-header__tools">
@@ -54,7 +53,8 @@
             <div class="pill-group pill-group--r12">
               <button class="tb-btn" type="button" id="undoBtn" aria-label="Отменить" disabled><span class="ico">&#xE6CF;</span></button>
               <button class="tb-btn" type="button" id="redoBtn" aria-label="Повторить" disabled><span class="ico">&#xE6CA;</span></button>
-              <button class="tb-btn" type="button"><span class="ico">&#xE629;</span></button>
+              <button class="tb-btn" type="button" id="resetBtn" aria-label="Сбросить изменения" title="Сбросить изменения" aria-expanded="false" aria-controls="resetMenu"><span class="ico">&#xE629;</span></button>
+              <button class="tb-btn tb-btn--publish" type="button" id="publishBtn" aria-label="Опубликовать" title="Опубликовать" aria-expanded="false" aria-controls="publishMenu"><span class="ico">&#xE631;</span></button>
               <button class="tb-btn tb-btn--zoom" type="button">100%</button>
             </div>
           </div>
@@ -110,11 +110,11 @@
             <div class="tabs-w" id="tabsWidget">
               <div class="pg-tabs" id="tabsList"></div>
               <div class="tabs-w__toolbar">
-                <div class="tabs-w__bar" id="tabsBar">
-                  <button class="tabs-w__btn" type="button" id="tabsPlus" aria-label="Добавить вкладку"><span class="ico24">&#xE95D;</span></button>
-                  <button class="tabs-w__btn" type="button" id="tabsGear" aria-label="Настроить вкладки"><span class="ico24">&#xE75D;</span></button>
-                  <button class="tabs-w__btn tabs-w__btn--del" type="button" id="tabsDel" aria-label="Удалить вкладки"><span class="ico24">&#xEB72;</span></button>
-                  <button class="tabs-w__btn" type="button" id="tabsDots" aria-label="Ещё"><span class="ico24">&#xEAB4;</span></button>
+                <div class="tabs-w__bar tb tb--style-info" id="tabsBar">
+                  <button class="tb__btn tabs-w__btn" type="button" id="tabsPlus" aria-label="Добавить вкладку"><span class="ico24 tb__icon">&#xE95D;</span></button>
+                  <button class="tb__btn tabs-w__btn" type="button" id="tabsGear" aria-label="Настроить вкладки"><span class="ico24 tb__icon">&#xE75D;</span></button>
+                  <button class="tb__btn tabs-w__btn tabs-w__btn--del tb__btn--delete" type="button" id="tabsDel" aria-label="Удалить вкладки"><span class="ico24 tb__icon">&#xEB72;</span></button>
+                  <button class="tb__btn tabs-w__btn" type="button" id="tabsDots" aria-label="Ещё"><span class="ico24 tb__icon">&#xEAB4;</span></button>
                 </div>
               </div>
             </div>
@@ -477,7 +477,7 @@
       <section class="rp-win rp-win--shop" id="rp-shop" data-fit="full" hidden aria-label="Магазин">
         <div class="rp-win__head">
           <span class="rp-win__title">Виджеты</span><span class="rp-plus"><span class="ico">&#xEADD;</span></span>
-          <span class="rp-filter-ico ico24">&#xE94C;</span><span class="rp-find rp-find--shop">Найти</span>
+          <span class="rp-filter-ico ico24">&#xE94C;</span><button type="button" class="rp-find rp-find--shop" disabled>Найти</button>
         </div>
         <div class="rp-shop">
           <div class="rp-cats" id="rpCats"></div>
@@ -677,6 +677,27 @@
       </section>
 
       <!-- Выпадающий список «Состояние панели» -->
+      <div class="icon-menu publish-menu" id="resetMenu" role="group" aria-labelledby="resetMenuTitle" hidden>
+        <div class="icon-menu__head">
+          <span class="icon-menu__title" id="resetMenuTitle">Сбросить изменения</span>
+          <button class="icon-menu__close" type="button" id="resetMenuClose" aria-label="Закрыть"><img src="assets/img/close-popup.svg" width="28" height="28" alt=""></button>
+        </div>
+        <div class="icon-menu__list">
+          <button class="icon-menu__item" type="button"><span class="icon-menu__text">Все</span></button>
+          <button class="icon-menu__item" type="button"><span class="icon-menu__text">Текущего дашборда</span></button>
+          <button class="icon-menu__item" type="button"><span class="icon-menu__text">Темы оформления</span></button>
+        </div>
+      </div>
+      <div class="icon-menu publish-menu" id="publishMenu" role="group" aria-labelledby="publishMenuTitle" hidden>
+        <div class="icon-menu__head">
+          <span class="icon-menu__title" id="publishMenuTitle">Опубликовать изменения</span>
+          <button class="icon-menu__close" type="button" id="publishMenuClose" aria-label="Закрыть"><img src="assets/img/close-popup.svg" width="28" height="28" alt=""></button>
+        </div>
+        <div class="icon-menu__list">
+          <button class="icon-menu__item" type="button"><span class="icon-menu__text">Всех страниц</span></button>
+          <button class="icon-menu__item" type="button"><span class="icon-menu__text">Текущего дашборда</span></button>
+        </div>
+      </div>
       <!-- Меню «Язык» (Figma 16065:176561): только ховеры, выбор не меняет язык; строка выбранного языка — на высоте кнопки, ✕ меню — поверх ✕ шапки -->
       <div class="mw-menu lang-menu" id="langMenu" hidden>
         <div class="mw-menu__list" id="langMenuList"></div>
@@ -901,6 +922,21 @@
           </div>
         </div>
       </section>
+      <div class="tab-dots" id="navRowMenu" role="group" aria-label="Действия пункта" hidden>
+        <div class="tab-dots__list">
+          <button class="icon-menu__item" type="button" data-act="settings"><span class="ico24" aria-hidden="true">&#xEAA9;</span><span class="icon-menu__text">Настроить</span></button>
+          <button class="icon-menu__item" type="button" data-act="rename"><span class="ico24" aria-hidden="true">&#xE698;</span><span class="icon-menu__text">Переименовать</span></button>
+          <div class="mw-menu__item acc-more__item acc-more__move"><span class="ico24">&#xE63F;</span><span class="mw-menu__text">Переместить</span><span class="acc-more__arrow"><span class="ico">&#xE9AB;</span></span>
+            <div class="acc-more__sub">
+              <button type="button" class="mw-menu__item acc-more__item" data-act="up"><span class="ico24">&#xE672;</span><span class="mw-menu__text">Вверх</span></button>
+              <button type="button" class="mw-menu__item acc-more__item" data-act="down"><span class="ico24">&#xE673;</span><span class="mw-menu__text">Вниз</span></button>
+            </div>
+          </div>
+          <button class="icon-menu__item" type="button" data-act="delete"><span class="ico24 tab-dots__delete" aria-hidden="true">&#xEB72;</span><span class="icon-menu__text">Удалить</span></button>
+        </div>
+        <button class="mw-menu__close" type="button" aria-label="Закрыть"><img src="assets/img/close-menu.svg" width="12" height="12" alt=""></button>
+      </div>
+
       <div class="mw-menu iw-menu" id="iwMenu" hidden>
         <div class="mw-menu__list" id="iwMenuList"></div>
         <button class="mw-menu__close" type="button" id="iwMenuClose" aria-label="Закрыть"><img src="assets/img/close-menu.svg" width="12" height="12" alt=""></button>
@@ -1009,10 +1045,12 @@
            клик по картинке открывает «Картинку» (настройки картинки) в том же окне -->
       <div class="color-win bg-win" id="bgWin" hidden role="dialog" aria-labelledby="bgTitle">
         <div class="cw-head">
-          <button class="bg-back" type="button" id="bgBack" aria-label="Назад"><img src="assets/img/back-arrow.svg" width="7.5" height="13" alt=""></button>
           <span class="cw-title" id="bgTitle">Фон</span>
+          <!-- тумблер «Цвет / Картинка» — из ui-kit (components/pg-editors, .pge-tumbler); «Картинка» показывает каталог картинок -->
+          <span class="bg-mid"><span class="pge-tumbler" id="bgTabs">
+            <button type="button" class="pge-tumbler__item is-active" data-tab="color" aria-pressed="true">Цвет</button><span class="pge-tumbler__item" data-tab="img">Картинка</span>
+          </span></span>
           <div class="cw-cmds">
-            <span class="cw-btn" title="Загрузить"><span class="ico bg-clip">&#xE671;</span></span>
             <span class="cw-btn" title="Пипетка"><img src="assets/img/eyedropper.svg" width="16" height="16" alt=""></span>
           </div>
           <button class="cw-done" type="button" id="bgDone" aria-label="Готово"><span class="ico">&#xE75E;</span></button>
@@ -1023,16 +1061,15 @@
             <span class="cw-pill" id="bgPill"></span>
             <span class="cw-fields bg-fields--color">
               <span class="cw-mode">HEX<span class="ico">&#xE9AA;</span></span>
-              <span class="cw-hex">#<input id="bgHex" type="text" spellcheck="false" autocomplete="off" maxlength="6" placeholder="FFFFFF" aria-label="HEX"></span>
-              <span class="cw-alpha"><input id="bgAlpha" type="text" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Прозрачность"><span>%</span></span>
+              <span class="cw-hex">#<input id="bgHex" readonly tabindex="-1" type="text" spellcheck="false" autocomplete="off" maxlength="6" placeholder="FFFFFF" aria-label="HEX"></span>
+              <span class="cw-alpha"><input id="bgAlpha" readonly tabindex="-1" type="text" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Прозрачность"><span>%</span></span>
             </span>
             <span class="cw-fields bg-fields--grad"><span class="bg-grad"><span class="bg-grad__hash">#</span><span id="bgGradFrom"></span><span class="bg-grad__arrow">&rarr;</span><span>F8F8F8</span></span><span class="bg-grad__alpha">100%</span></span>
           </div>
           <div class="cw-card">
             <div class="cw-presets" id="bgPresets"></div>
-            <div class="cw-more bg-more"><span>Другой цвет</span><span>Градиент</span><span>Текстура</span></div>
+            <div class="cw-more bg-more"><span>Другой цвет</span><span class="bg-gradient">Градиент</span></div>
           </div>
-          <div class="cw-card bg-cat" id="bgCat"></div>
         </div>
         <div class="cw-body bg-pic">
           <div class="cw-card bg-pic__card bg-pic__info">
@@ -1043,6 +1080,15 @@
             <div class="bg-row"><span class="bg-row__label">Стиль</span><span class="bg-row__val"><span class="bg-link">Оригинал картинки</span></span></div>
           </div>
           <div class="cw-card bg-pic__card bg-fx" id="bgFx"></div>
+        </div>
+        <!-- Меню «Загрузить»: по «Картинке», пока картинка фоном не задана, — поверх окна фона; выбор из коллекции ставит картинку и открывает её настройки -->
+        <div class="icon-menu bg-up-menu" id="bgUpMenu" hidden>
+          <div class="icon-menu__head">
+            <span class="ico24 icon-menu__head-icon">&#xE671;</span>
+            <span class="icon-menu__title">загрузить</span>
+            <button class="icon-menu__close" type="button" id="bgUpClose" aria-label="Закрыть"><img src="assets/img/close-popup.svg" width="28" height="28" alt=""></button>
+          </div>
+          <div class="bg-cat" id="bgCat"></div>
         </div>
       </div>
 
