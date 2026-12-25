@@ -162,6 +162,7 @@
       // «Добавление колонок» — на одном экране два редактора подменю из 5 пунктов: плюсы по краям карточки, как в «Общем демо», и тонкая линия с точкой у края;
       // «Настройка меню» — один редактор: виджеты не выделяются; по ховеру пункта «Удалить» и «⋮», между пунктами — линия с плюсом
       { group: 'Эксперименты', items: [
+        { id: 'simple-accordion', title: 'Упрощённый редактор аккордеона' },
         { id: 'separate', title: 'Пункты отдельно' },
         { id: 'experiment', title: 'Добавление колонок' },
       ] },
@@ -192,6 +193,8 @@
     // и в уменьшенной сцене 1px линии становится тоньше пикселя и местами пропадает
     onScale: (s) => { scale = s; stage.style.setProperty('--hair', Math.ceil(1 / s) / devicePixelRatio + 'px'); },
     onChange: ({ scenario, variant }) => {
+      if (ed) closeEditor({ reopen: false });
+      if (ae) closeAe();
       setMobile(false); // мобильный вид — только в «Общем демо»
       // «Настройка меню»: аккордеон возвращается на место и к виду до сценария; на входе — снимок
       if (menuSetup()) msLeave();
@@ -200,14 +203,13 @@
       if (variant) stage.dataset.variant = variant;
       else delete stage.dataset.variant;
       // смена сценария закрывает все окна и меню на сцене
-    closeWidgetPanel();
+      closeWidgetPanel();
       closeOtherWindows();
       closePopups();
       closePlusMenu();
       closeIconPick();
       closeRpMore();
       closeAccMore();
-      if (ae) closeAe();
       closeSubmenu();
       // каждый сценарий начинается с исходных вкладок; в «Добавлении вкладки» — одна «Главный», виджета вкладок нет
       closeTabsWin();
@@ -290,6 +292,7 @@
     SECTIONS.forEach((sec, si) => {
       const li = el('li', 'acc-item' + (sec.pinned ? ' is-pinned' : ''));
       li.dataset.id = sec.id;
+      if (sec.tooltip) li.dataset.tip = sec.tooltip;
       const btn = el('button', 'acc-item__btn' + (sec.photo ? ' acc-item__btn--photo' : '') + (sec.submenu?.headRight === 'plus-left' ? ' has-plus-left' : ''),
         `${iconHTML(sec)}<span class="acc-item__title">${sec.title}</span>${accCountHTML(sec)}
          <span class="acc-item__short">${sec.short}</span>
@@ -510,13 +513,13 @@
     sec.submenu.cols.forEach((col, ci) => {
       const c = el('div', 'submenu__col');
       col.forEach((it, ii) => {
-        if (it.widget === 'calendar') { c.insertAdjacentHTML('beforeend', calendarWidgetHTML()); return; }
+        if (it.widget === 'calendar') { widgetContainer(c, it).insertAdjacentHTML('beforeend', calendarWidgetHTML()); return; }
         const key = `${ci}:${ii}`;
         const b = el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it));
         b.type = 'button';
         if (state.page.section === sec.id && state.page.item === key) b.classList.add('is-current');
         b.addEventListener('click', () => navigate(sec.id, key));
-        c.append(b);
+        widgetContainer(c, it).append(b);
       });
       cols.append(c);
     });
@@ -1113,7 +1116,7 @@
 
   // «Магазин»: список категорий (статика с ховером). open — раскрытый раздел, closed — свёрнутый, child — подраздел.
   const SHOP_CATS = [
-    ['Все', 240, 'selected'], ['Секции', 4], ['Навигация', 1], ['Продажи', 32, 'open'],
+    ['Все', 241, 'selected'], ['Секции', 4], ['Навигация', 2], ['Продажи', 32, 'open'],
     ['Каталог и цены', 7, 'child'], ['Розница', 10, 'child'], ['Presto', 2, 'child'], ['Saby Clients', 1, 'child'], ['Документы продаж', 6, 'child'],
     ['Отчетность', 7, 'closed'], ['Базовые возможности', 9, 'closed'], ['Документооборот', 5, 'closed'], ['Управление персоналом', 26, 'closed'],
     ['Бухгалтерия и зарплата', 40, 'closed'], ['Деньги', 5], ['Торги', 13], ['Компании', 9], ['Маркетинг', 6],
@@ -1432,21 +1435,50 @@
       for (const row of col) {
         if (row.widget) blocks.push(row);
         else if (blocks.at(-1)?.items && !row.listStart) blocks.at(-1).items.push(row);
-        else blocks.push(navList([row]));
+        else blocks.push({ ...navList([row]), layout: row.layout });
       }
       return blocks;
     });
     return d;
   }
+  // Путь хранит пары [ряд, сторона]. Ключи виджетов и история остаются плоскими.
+  function widgetContainer(root, item) {
+    let parent = root;
+    for (const [id, side] of item.layout ?? []) {
+      let row = parent.lastElementChild;
+      if (row?.dataset.split !== id) {
+        row = el('div', 'widget-split');
+        row.dataset.split = id;
+        parent.append(row);
+      }
+      let column = row.lastElementChild;
+      if (column?.dataset.side !== side) {
+        column = el('div', 'widget-stack');
+        column.dataset.side = side;
+        row.append(column);
+      }
+      parent = column;
+    }
+    return parent;
+  }
+
   function runtimeDraft(source) {
     const d = cloneDraft(source);
-    d.cols = d.cols.map(col => col.flatMap(block => block.items
-      ? block.items.map(({ listStart, ...row }, i) => i === 0 && !row.navHead ? { ...row, listStart: true } : row)
-      : [block]));
+    d.cols = d.cols.map(col => col.flatMap(block => {
+      if (block.widget === 'empty') return [];
+      if (!block.items) return [block];
+      return block.items.map(({ listStart, ...row }, i) => {
+        if (block.layout) row.layout = block.layout;
+        if (i === 0 && !row.navHead) row.listStart = true;
+        return row;
+      });
+    }));
     if (d.cols[0]?.[0]?.navHead) {
       const row = d.cols[0].shift();
       Object.assign(d, { showHead: true, head: row.title, headRight: row.right, headPageId: row.pageId });
     }
+    // Пустые ячейки видны только в редакторе. Один видимый столбец не требует обёртки.
+    collapseSingleColumns(d);
     return d;
   }
   function openEditor(id) {
@@ -1481,7 +1513,7 @@
     editor.style.top = Math.round(Math.max(0, Math.min(top, 900 - editor.offsetHeight))) + 'px';
   }
 
-  function closeEditor() {
+  function closeEditor({ reopen = true } = {}) {
     closeWidgetPanel();
     if (ed && !ed.keep) { ed.draft = { ...ed.draft, out: [] }; syncOut(); } // ✕ — вынесенные пункты уходят из аккордеона
     closeSmeMore();
@@ -1496,10 +1528,11 @@
     expGhost = null;
     shield.hidden = !ae; // редактор аккордеона под ним остаётся открытым
     stage.classList.remove('is-ae-sub');
+    if (ed?.accordion) accGear.classList.remove("is-active");
     const aeItemId = ed?.sec.id;
     ed = null;
     if (ae) aeSelect(aeItemId); // фокус снова на пункте, из которого открывали
-    if (editorOnly()) openEditorOnly();
+    if (reopen && editorOnly()) openEditorOnly();
   }
 
   // Группа «Редактор подменю»: на сцене только редактор «Документов» по центру; после ✓/✕ он открывается снова.
@@ -1637,7 +1670,22 @@
   // заменить, удалить, ⋯ (без ‹). Заменить открывает меню «+» — выбранная страница встаёт на место виджета;
   // удаление работает; ⋯ — меню команд виджета. Тулбар один и тот же — и при выделении, и при правке текста:
   // нажатие в нём не уводит фокус из текста, команды сначала применяют правку.
-  function toolbar() {
+  function insertSplitColumn(key, side) {
+    const id = key.slice(6);
+    const draft = cloneDraft(ed.draft);
+    const belongs = item => item.layout?.some(([row]) => row === id);
+    const col = draft.cols.find(items => items.some(belongs));
+    if (!col) return;
+    const first = col.findIndex(belongs);
+    const path = col[first].layout;
+    const ancestors = path.slice(0, path.findIndex(([row]) => row === id));
+    const at = side === 'left' ? first : col.findLastIndex(belongs) + 1;
+    col.splice(at, 0, { widget: 'empty', title: '', level: 1, layout: [...ancestors, [id, crypto.randomUUID()]] });
+    closeWidgetPanel();
+    commit(draft, key);
+  }
+
+  function toolbar(group = null) {
     const tb = el('div', 'sme-tb tb tb--style-info');
     tb.addEventListener('mousedown', (ev) => ev.preventDefault());
     const btn = (cls, html, label) => {
@@ -1650,7 +1698,22 @@
     };
     const ico = (ch) => `<span class="ico24 tb__icon">${ch}</span>`;
     // у пустой колонки («col:N») «Заменить» — выбранная страница встаёт в колонку
-    if (!navAt(ed.selected)) {
+    const [ci, ii] = ed.selected.split(':').map(Number);
+    const item = ed.draft.cols[ci]?.[ii];
+    const parent = item?.layout?.at(-1)?.[0];
+    if (parent) {
+      btn('sme-tb__btn--back', ico('&#xE9A9;'), 'Назад').onclick = () => select('split:' + parent);
+    }
+    if (group) {
+      for (const side of ['left', 'right']) {
+        const command = $(`[data-act="${side}"]`, smeMore);
+        btn('', ico($('.ico24', command).innerHTML), command.textContent.trim()).onclick = () => insertSplitColumn(ed.selected, side);
+      }
+    } else if (item?.widget === 'empty') {
+      btn('sme-tb__btn--del tb__btn--delete', ico('&#xEB72;'), 'Удалить').onclick = deleteSelected;
+      return tb;
+    }
+    if (!group && !navAt(ed.selected)) {
       const swap = btn('sme-tb__btn--replace' + (!plusMenu.hidden && plusReplace === ed.selected ? ' is-active' : ''), ico('&#xEBD1;'), 'Заменить');
       swap.addEventListener('click', () => {
         if (!plusMenu.hidden && plusReplace === ed.selected) { closePlusMenu(); return; }
@@ -1660,7 +1723,7 @@
       });
     }
     // ⚙ — окно настроек пункта (у заголовка и пунктов, не у пустой колонки); повторный клик закрывает окно
-    if (itemSettingsOn() && !ed.selected.startsWith('col:')) {
+    if (!group && itemSettingsOn() && !ed.selected.startsWith('col:')) {
       btn('sme-tb__btn--gear' + (iw && !iw.ae && iw.key === ed.selected ? ' is-active' : ''), ico('&#xE75D;'), 'Настроить').addEventListener('click', () => {
         if (itemEdit) stopItemEdit(true);
         if (iw && !iw.ae && iw.key === ed.selected) closeItemWin();
@@ -1693,11 +1756,14 @@
     smeMoreKey = key;
     const isCol = key.startsWith('col:');
     const show = (sel, on) => { $(sel, smeMore).style.display = on ? '' : 'none'; };
-    show('[data-act="replace"]', !navAt(key));
+    const split = key.startsWith('split:');
+    show('[data-act="left"]', split);
+    show('[data-act="right"]', split);
+    show('[data-act="replace"]', !split && !navAt(key));
     show('.acc-more__out', !navAt(key));
-    show('[data-act="settings"]', !isCol && itemSettingsOn()); // окно настроек пункта, как ⚙ тулбара
-    const movable = !isCol && key !== 'head';
-    setMoveState(smeMore, step => movable && canSmeMove(key, step), movable && !navAt(key) && !editorOnly());
+    show('[data-act="settings"]', !split && !isCol && itemSettingsOn());
+    const movable = !split && !isCol && key !== 'head' && !navAt(key);
+    setMoveState(smeMore, step => movable && canSmeMove(key, step), movable && !editorOnly());
     $('.acc-more__out', smeMore).classList.toggle('is-disabled', editorOnly());
     smeMore.hidden = false;
     btnMore.classList.add('is-active');
@@ -1723,7 +1789,8 @@
     if (!act || !ed || !smeMoreKey || moveOff(e)) return;
     const key = smeMoreKey;
     closeSmeMore();
-    if (act === 'replace') openPlusMenu($('.is-selected .sme-tb__btn--replace', smeCard), key);
+    if (act === 'left' || act === 'right') insertSplitColumn(key, act);
+    else if (act === 'replace') openPlusMenu($('.is-selected .sme-tb__btn--replace', smeCard), key);
     else if (act === 'settings') { if (menuSetup()) ed.selected = key; openItemWin(key); }
     else if (act === 'delete') deleteKey(key);
     else if (act === 'up' || act === 'down') smeMoveStep(key, act === 'up' ? -1 : 1);
@@ -1806,10 +1873,19 @@
   }
 
   function renderNavLines(w, items) {
-    w.querySelectorAll(':scope > .nav-line').forEach(line => line.remove());
+    w.querySelectorAll(':scope > .nav-line, :scope > .nav-hint').forEach(line => line.remove());
+    if (!items.length) {
+      w.append(el('div', 'nav-hint', 'Сформируйте свой список страниц<img src="assets/img/nav-empty.svg" alt="">'));
+      return;
+    }
     for (const row of items) {
       const line = el('div', 'nav-line' + (row.level === 2 ? ' nav-line--sub' : ''));
-      line.textContent = row.title;
+      if (ed.accordion) {
+        line.innerHTML = navIconHTML(row);
+        const label = el('span', 'acc-item__title');
+        label.textContent = row.title;
+        line.append(label);
+      } else line.textContent = row.title;
       if (row.right) line.insertAdjacentHTML('beforeend', rightHTML(row.right));
       w.append(line);
     }
@@ -1834,13 +1910,14 @@
     editor.classList.toggle('is-user', !!ed.sec.photo);
     smeCard.innerHTML = '';
     smeCard.classList.toggle('is-multi', draft.cols.length > 1);
-    // правки реестра (двухколоночный, плюсы с меню «+», ховер только у виджета) — там же, где окно настроек пункта
+    // Маркеры вставки активны в сценариях с настройками пункта.
     const registry = itemSettingsOn();
     smeCard.classList.toggle('is-registry', registry);
-    // в реестре плюсы сверху и снизу выделенного виджета открывают меню «+», выбранная страница встаёт на место плюса
+    const directions = { top: 'сверху', bottom: 'снизу', left: 'слева', right: 'справа' };
     // level — уровень виджета, у которого плюс: новый встаёт на том же уровне
     const mk = (side, ci, at, level = 1) => {
       const m = el('span', `sme-mk sme-mk--${side}`);
+      m.title = 'Добавить виджет ' + directions[side];
       if (registry) Object.assign(m.dataset, { col: ci, at, level });
       return m;
     };
@@ -1857,9 +1934,17 @@
           const marker = el('span', 'sme-mk sme-mk--' + side);
           marker.dataset.newcol = side;
           marker.dataset.col = ci;
-          marker.dataset.tip = 'Добавить колонку';
+          marker.title = 'Добавить виджет ' + directions[side];
           w.append(marker);
         }
+      }
+      if (it.widget === 'empty') {
+        w.classList.add('sme-w--empty');
+        text.remove();
+        const button = el('button', 'sme-empty__btn', '<span class="ico24">&#xE6D3;</span>');
+        button.type = 'button';
+        button.title = 'Добавить виджет';
+        w.append(button);
       }
       if (it.widget === 'calendar') {
         w.classList.add('sme-w--calendar');
@@ -1881,7 +1966,10 @@
       }
       // где есть окно настроек пункта, у виджета виден элемент справа из него
       if (itemSettingsOn() && right) after.insertAdjacentHTML('afterend', rightHTML(right));
-      if (key === selected) w.append(toolbar());
+      if (key === selected) {
+        const bar = toolbar();
+        if (bar.childElementCount > 1) w.append(bar);
+      }
       return w;
     };
     draft.cols.forEach((col, ci) => {
@@ -1895,26 +1983,34 @@
         const w = widget(`${ci}:${ii}`, it.title, sub, it.right, ci, ii, sub ? 0 : kidsOf(col, ii), it);
         if (sub && fold) w.classList.add('is-folded');
         if (!sub) fold = ed.folded.has(it);
-        l.append(w);
+        widgetContainer(l, it).append(w);
       });
       l.classList.toggle('has-selected', !!l.querySelector('.sme-w.is-selected'));
-      // в реестре пустая колонка («Добавить колонку») — по клику меню «+», страница встаёт в неё; в остальных — плюсы по сторонам списка
+      // Плюс пустой колонки открывает магазин виджетов.
       const empty = registry && !l.querySelector('.sme-w');
       if (empty) Object.assign(l.dataset, { col: ci, at: 0 });
       l.classList.toggle('is-empty', empty);
-      if (empty) l.append(el('div', 'sme-empty', '<span class="sme-empty__btn"><span class="ico24">&#xE6D3;</span></span>'));
+      if (empty) l.append(el('div', 'sme-empty', '<button type="button" class="sme-empty__btn" title="Добавить виджет"><span class="ico24">&#xE6D3;</span></button>'));
       // пустую колонку можно выделить, как виджет (ключ «col:N»): рамка и тулбар виджета
       if (empty && selected === `col:${ci}`) { l.classList.add('is-selected'); l.append(toolbar()); }
       if (!registry) l.append(mk('top'), mk('bottom'), mk('left'), mk('right'));
       smeCard.append(l);
     });
+    if (selected?.startsWith('split:')) {
+      const group = smeCard.querySelector(`[data-split="${selected.slice(6)}"]`);
+      if (group) {
+        group.classList.add('is-selected');
+        group.append(toolbar(group));
+      }
+    }
     // пустое подменю — заглушка «+» на всю карточку
     if (!smeCard.querySelector('.sme-w')) {
       smeCard.innerHTML = '';
       const stub = el('button', 'sme-stub sme-empty', '<span class="sme-empty__btn"><span class="ico24">&#xE6D3;</span></span>');
       stub.type = 'button';
       stub.setAttribute('aria-label', 'Добавить');
-      stub.addEventListener('click', () => smePlus.click());
+      stub.title = 'Добавить виджет';
+      stub.addEventListener('click', () => openCellShop(0, 0));
       smeCard.append(stub);
     }
     // Реестр (где есть окно настроек пункта): новая колонка — плюсами по центру левого и правого края карточки (только одна), пока ничего не выделено;
@@ -1926,13 +2022,24 @@
       if (!sides[side]) continue;
       const m = el('span', `sme-mk sme-mk--col sme-mk--col-${side}`);
       m.dataset.newcol = side;
-      m.dataset.tip = 'Добавить колонку';
+      m.title = 'Добавить виджет ' + directions[side];
       if (edgeColLine()) m.append(el('span', 'sme-mk__dot')); // «Линия у края»: точка по центру линии — плюсом только при наведении на неё
       smeCard.append(m);
     }
     smeUndo.disabled = ed.at === 0;
     smeRedo.disabled = ed.at === ed.hist.length - 1;
     smeReset.disabled = draftKey(draft) === draftKey(ed.base);
+    if (ed.accordion && selected) {
+      const bar = $('.sme-tb', smeCard);
+      if (bar) {
+        const tools = stageRect(bar);
+        const commands = stageRect($('.sme-cmds', editor));
+        if (tools.top < commands.top + commands.height) {
+          const overlap = tools.left + tools.width + 8 - commands.left;
+          if (overlap > 0) bar.style.left = (bar.offsetLeft - Math.ceil(overlap)) + 'px';
+        }
+      }
+    }
     if (editorOnly()) renderRuntime(iw?.items ? iwDraft().draft : draft);
   }
 
@@ -1993,8 +2100,9 @@
     for (const col of draft.cols) {
       const c = el('div', 'submenu__col');
       for (const it of col) {
-        if (it.widget === 'calendar') c.insertAdjacentHTML('beforeend', calendarWidgetHTML());
-        else c.append(el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it)));
+        const container = widgetContainer(c, it);
+        if (it.widget === 'calendar') container.insertAdjacentHTML('beforeend', calendarWidgetHTML());
+        else container.append(el('button', 'sm-item' + (it.level === 2 ? ' sm-item--sub' : ''), itemHTML(it)));
       }
       cols.append(c);
     }
@@ -2004,13 +2112,13 @@
   }
 
   // Изменение черновика — новый шаг истории (шаги «вперёд» отбрасываются).
-  function commit(draft) {
+  function commit(draft, selection = null) {
     if (draftKey(draft) === draftKey(ed.draft)) return;
     ed.hist = ed.hist.slice(0, ed.at + 1);
     ed.hist.push(cloneDraft(draft));
     ed.at = ed.hist.length - 1;
     ed.draft = draft;
-    ed.selected = null;
+    ed.selected = selection;
     syncOut();
     renderEditor();
   }
@@ -2029,6 +2137,12 @@
     if (!ed || ed.selected === key) return;
     ed.selected = key;
     renderEditor();
+    const bar = $('.sme-tb', smeCard);
+    const scroller = smeCard.parentElement;
+    if (bar && scroller.scrollTop) {
+      const offset = (bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / scale;
+      if (offset < 0) scroller.scrollTop += offset - 4;
+    }
   }
 
   function deleteSelected() { deleteKey(ed.selected); }
@@ -2037,17 +2151,38 @@
     if (iw && !iw.ae) closeItemWin();
     const draft = cloneDraft(ed.draft);
     if (key === 'head') draft.showHead = false;
+    else if (key.startsWith('split:')) {
+      const id = key.slice(6);
+      draft.cols = draft.cols.map(col => col.filter(item => !item.layout?.some(([row]) => row === id)));
+    }
     else if (key.startsWith('col:')) draft.cols.splice(+key.slice(4), 1); // пустая колонка
     else {
       const [ci, ii] = key.split(':').map(Number);
       draft.cols[ci].splice(ii, 1);
       if (ci > 0 && !draft.cols[ci].length) draft.cols.splice(ci, 1); // вторая колонка без виджетов пропадает
     }
+    collapseSingleColumns(draft);
     commit(draft);
+  }
+
+  function collapseSingleColumns(draft) {
+    for (const col of draft.cols) {
+      const sides = new Map();
+      for (const item of col) {
+        for (const [id, side] of item.layout ?? []) {
+          if (!sides.has(id)) sides.set(id, new Set());
+          sides.get(id).add(side);
+        }
+      }
+      col.forEach((item, index) => {
+        if (item.layout) col[index] = { ...item, layout: item.layout.filter(([id]) => sides.get(id).size > 1) };
+      });
+    }
   }
 
   // Применение черновика: аккордеон и подменю раздела перерисовываются с новым названием и списком.
   function saveEditor() {
+    if (ed.accordion) return saveAccordionWidgets();
     if (editorOnly()) { closeEditor(); return; }
     const { sec } = ed;
     const draft = runtimeDraft(ed.draft);
@@ -2121,7 +2256,7 @@
 
   // Клик по виджету выделяет его, клик мимо (в окне или за ним) — снимает выделение.
   editor.addEventListener('mousedown', (e) => {
-    if (!ed || e.target.closest('.sme-mk')) return;
+    if (!ed || e.target.closest('.sme-mk, .sme-empty__btn, .widget-split > .sme-tb')) return;
     const fold = e.target.closest('.sme-w__fold');
     if (fold) {
       e.preventDefault();
@@ -2172,7 +2307,7 @@
       e.preventDefault(); // без выделения текста при протяжке
       if (smeTitle.classList.contains('is-editing')) smeTitle.blur(); // фокус не уходит сам — правку названия применяем
       select(w.dataset.key);
-      smeDrag(e, w.dataset.key, again && (itemSettingsOn() || !w.matches('.sme-w--calendar, .sme-w--nav')));
+      smeDrag(e, w.dataset.key, again && !w.matches('.sme-w--empty') && (itemSettingsOn() || !w.matches('.sme-w--calendar, .sme-w--nav')));
       return;
     }
     if (w) select(w.dataset.key);
@@ -2245,6 +2380,8 @@
         kids = kidsOf(ed.draft.cols[fc], fi);
         const block = [w, ...Array.from({ length: kids }, (_, k) => $(`.sme-w[data-key="${fc}:${fi + 1 + k}"]`, smeCard))];
         slots = { ...dragSlots(block), fc, fi, kids, newCol: newColSides({ at: fi, n: kids + 1 }) };
+        const rect = w.getBoundingClientRect();
+        slots.grip = { x: x0 - rect.left, y: y0 - rect.top };
         smeCard.classList.add('is-dragging');
         for (const b of block) b.classList.add('is-ghost');
         copy = w.cloneNode(true);
@@ -2258,10 +2395,9 @@
         smeCard.append(copy);
         document.body.classList.add('is-sme-dragging');
       }
-      // копия — правее и ниже курсора
       const c = smeCard.getBoundingClientRect();
-      copy.style.left = (ev.clientX - c.left) / scale + 12 + 'px';
-      copy.style.top = (ev.clientY - c.top) / scale + 8 + 'px';
+      copy.style.left = (ev.clientX - slots.grip.x - c.left) / scale + 'px';
+      copy.style.top = (ev.clientY - slots.grip.y - c.top) / scale + 'px';
       drop = dropAt(slots, ev.clientX, ev.clientY);
       showDropLine(line, drop, fc, fi, kids);
     };
@@ -2276,7 +2412,7 @@
       }
       copy.remove();
       line.remove();
-      for (const l of smeCard.querySelectorAll('.is-nest-target')) l.classList.remove('is-nest-target');
+      for (const l of smeCard.querySelectorAll('.is-nest-target, .is-split-drop')) l.classList.remove('is-nest-target', 'is-split-drop');
       document.body.classList.remove('is-sme-dragging');
       smeCard.classList.remove('is-dragging', 'is-col-drop');
       moveWidget(key, drop);
@@ -2287,22 +2423,38 @@
   // Линия вставки: на границе виджетов колонки, куда встанет перетаскиваемый; там, где он и так стоит, линии нет.
   // При вложении линии нет — пунктиром обведён пункт, в который ляжет виджет.
   // Линия там, где виджет встанет 2-м уровнем (внутри группы и в её конце), — с отступом, как текст вложенного пункта.
-  function showDropLine(line, { ci, at, nest, level, newcol }, fc, fi, kids) {
-    // Реестр, курсор левее / правее карточки — новая колонка: карточка обведена, вертикальная линия у её края
-    smeCard.classList.toggle('is-col-drop', !!newcol);
+  function showDropLine(line, { ci, at, nest, level, newcol, target, after, split, divider }, fc, fi, kids) {
+    for (const row of smeCard.querySelectorAll('.is-split-drop')) {
+      if (row !== split) row.classList.remove('is-split-drop');
+    }
+    split?.classList.add('is-split-drop');
+    smeCard.classList.toggle('is-col-drop', !!newcol && !split);
     line.className = 'sme-drop' + (newcol ? ` sme-drop--col sme-drop--${newcol}` : '');
     if (newcol) {
       for (const x of smeCard.querySelectorAll('.is-nest-target')) x.classList.remove('is-nest-target');
       line.removeAttribute('style');
-      if (line.parentNode !== smeCard) smeCard.append(line);
+      if (divider) line.style.left = divider.center + 'px';
+      const owner = split ?? smeCard;
+      if (line.parentNode !== owner) owner.append(line);
       return;
     }
     const lists = [...smeCard.children].filter((l) => l.classList.contains('sme-list'));
     const col = ed.draft.cols[ci];
     // пустая колонка — бросают в саму ячейку: она пунктиром, линии нет
-    const cell = !col.length && !nest ? $(':scope > .sme-empty', lists[ci]) : null;
+    const cell = target?.matches('.sme-w--empty') ? target : !col.length && !nest ? $(':scope > .sme-empty', lists[ci]) : null;
     for (const x of smeCard.querySelectorAll('.sme-w, .sme-empty')) x.classList.toggle('is-nest-target', x === cell || (!!nest && x.dataset.key === nest));
     if (nest || cell) { line.remove(); return; }
+    if (target) {
+      const box = target.getBoundingClientRect();
+      const root = lists[ci].getBoundingClientRect();
+      Object.assign(line.style, {
+        left: (box.left - root.left) / scale + 8 + 'px',
+        top: ((after ? box.bottom : box.top) - root.top) / scale - 2 + 'px',
+        width: box.width / scale - 16 + 'px',
+      });
+      lists[ci].append(line);
+      return;
+    }
     const pin = col.findIndex((x) => x.pinned);
     if (pin >= 0 && !ed.draft.cols[fc][fi].pinned) at = Math.min(at, pin); // закреплённые внизу остаются последними
     const own = (ed.draft.cols[fc][fi].level === 2 ? 2 : 1);
@@ -2313,7 +2465,7 @@
     while (ci === fc && n >= fi && n <= fi + kids) n++;
     const sub = level ? level === 2 : col[n]?.level === 2 && !col[n].pinned;
     const indent = sub ? 10 : 0;
-    const ws = [...list.querySelectorAll(':scope > .sme-w:not(.is-folded)')];
+    const ws = [...list.querySelectorAll('.sme-w:not(.is-folded)')];
     const next = at < col.length ? $(`.sme-w[data-key="${ci}:${at}"]`, list) : null;
     const prev = next ? null : ws[ws.length - 1];
     const ref = next ?? prev ?? ws[0];
@@ -2332,7 +2484,7 @@
       const lr = l.getBoundingClientRect();
       const ws = [], targets = [];
       let x2 = null; // граница уровней у линии в конце группы: левее — 1-й уровень, правее — 2-й
-      for (const x of l.querySelectorAll(':scope > .sme-w')) {
+      for (const x of l.querySelectorAll('.sme-w')) {
         if (block.includes(x) || x.classList.contains('is-folded')) continue;
         const xr = x.getBoundingClientRect();
         x2 ??= xr.left + 40 * scale;
@@ -2341,7 +2493,19 @@
         if (!head) ws.push({ at: +x.dataset.key.split(':')[1], mid: xr.top + xr.height / 2 });
         if (head || (it.level !== 2 && !it.pinned)) targets.push({ key: x.dataset.key, top: xr.top, bottom: xr.bottom });
       }
-      return { left: lr.left, right: lr.right, ws, targets, x2: x2 ?? lr.left + 40 * scale };
+      const cells = l.querySelector('.widget-split') ? [...l.querySelectorAll('.sme-w:not(.is-folded)')]
+        .filter(node => node.dataset.key !== 'head')
+        .map(node => ({ node, rect: node.getBoundingClientRect(), own: block.includes(node) })) : [];
+      const rows = [...l.querySelectorAll('.widget-split')].map(split => {
+        const rect = split.getBoundingClientRect();
+        const stacks = [...split.querySelectorAll(':scope > .widget-stack')];
+        const dividers = stacks.slice(1).map((right, i) => {
+          const x = (stacks[i].getBoundingClientRect().right + right.getBoundingClientRect().left) / 2;
+          return { x, center: (x - rect.left) / scale, before: right.dataset.side };
+        });
+        return { split, rect, dividers };
+      });
+      return { left: lr.left, right: lr.right, ws, targets, cells, rows, x2: x2 ?? lr.left + 40 * scale };
     });
     return { lists };
   }
@@ -2349,13 +2513,32 @@
   // иначе место по курсору между виджетами. Линия сразу после последнего вложенного пункта группы: курсор правее начала
   // текста вложенных — виджет встаёт в конец группы (2-й уровень), левее — выносится на 1-й уровень
   function dropAt({ lists, fc, fi, kids, newCol }, x, y) {
-    if (newCol) {
-      const side = x < lists[0].left ? 'left' : x > lists[0].right ? 'right' : null;
-      if (side && newCol[side]) return { newcol: side };
-    }
     const dist = (l) => (x < l.left ? l.left - x : x > l.right ? x - l.right : 0);
     const ci = lists.indexOf(lists.reduce((a, b) => (dist(b) < dist(a) ? b : a)));
     const l = lists[ci];
+    for (const { split, rect, dividers } of l.rows) {
+      if (y < rect.top || y > rect.bottom) continue;
+      const divider = dividers.find(d => Math.abs(x - d.x) <= 8 * scale);
+      if (divider) return { ci, split, divider, newcol: 'between' };
+      if (x <= rect.left + 8 * scale) return { ci, split, newcol: 'left' };
+      if (x >= rect.right - 8 * scale) return { ci, split, newcol: 'right' };
+    }
+    if (newCol && !l.rows.length) {
+      const side = x < lists[0].left ? 'left' : x > lists[0].right ? 'right' : null;
+      if (side && newCol[side]) return { newcol: side };
+    }
+    if (l.cells.length) {
+      const distance = ({ rect }) => Math.hypot(dist(rect), Math.max(rect.top - y, y - rect.bottom, 0));
+      const { node, rect, own } = l.cells.reduce((a, b) => distance(b) < distance(a) ? b : a);
+      if (own) return { ci, at: fi };
+      const index = Number(node.dataset.key.split(':')[1]);
+      const after = y > rect.top + rect.height / 2;
+      const at = index + Number(after);
+      const col = ed.draft.cols[ci];
+      if (ci === fc && (at === fi || at === fi + kids + 1) &&
+          JSON.stringify(col[fi].layout) === JSON.stringify(col[index].layout)) return { ci, at: fi };
+      return { ci, at, target: node, after };
+    }
     if (separateItems() && !dist(l)) {
       const t = l.targets.find((s) => { const q = (s.bottom - s.top) / 4; return y > s.top + q && y < s.bottom - q; });
       if (t) return { ci, nest: t.key };
@@ -2372,16 +2555,72 @@
     return { ci, at };
   }
   // step — «Вверх / Вниз» из меню «⋯»: один виджет на соседнее место, уровень не меняется
-  function moveWidget(key, { ci, at, nest, level, newcol }, step = false) {
+  function moveWidget(key, { ci, at, nest, level, newcol, target, split, divider }, step = false) {
     const [fc, fi] = key.split(':').map(Number);
     const kids = step ? 0 : kidsOf(ed.draft.cols[fc], fi);
+    if (split) {
+      const draft = cloneDraft(ed.draft);
+      const id = split.dataset.split;
+      const col = draft.cols[ci];
+      const belongs = item => item.layout?.some(([row]) => row === id);
+      const boundary = divider
+        ? col.findIndex(item => item.layout?.some(([row, side]) => row === id && side === divider.before))
+        : newcol === 'left' ? col.findIndex(belongs) : col.findLastIndex(belongs) + 1;
+      const source = draft.cols[fc];
+      // Переносим одиночный виджет вместе с его колонкой. Граница измерена до удаления.
+      const old = source[fi].layout;
+      const side = old?.at(-1);
+      if (source === col && side?.[0] === id && !col.some((item, i) =>
+        (i < fi || i > fi + kids) && item.layout?.some(([row, key]) => row === id && key === side[1]))) {
+        const block = col.splice(fi, kids + 1);
+        const to = boundary > fi ? boundary - block.length : boundary;
+        col.splice(to, 0, ...block);
+        if (to === fi) renderEditor();
+        else commit(draft, `${ci}:${to}`);
+        return;
+      }
+      const path = col.find(belongs).layout;
+      const layout = [...path.slice(0, path.findIndex(([row]) => row === id)), [id, crypto.randomUUID()]];
+      const block = source.splice(fi, kids + 1);
+      if (old?.length && !source.some(item => JSON.stringify(item.layout) === JSON.stringify(old))) {
+        source.splice(fi, 0, { widget: 'empty', title: '', level: 1, layout: old });
+      }
+      const insertAt = divider
+        ? col.findIndex(item => item.layout?.some(([row, side]) => row === id && side === divider.before))
+        : newcol === 'left' ? col.findIndex(belongs) : col.findLastIndex(belongs) + 1;
+      col.splice(insertAt, 0, ...block.map(item => ({ ...item, layout })));
+      commit(draft, `${ci}:${insertAt}`);
+      return;
+    }
     if (newcol) {
       const draft = cloneDraft(ed.draft);
-      const block = draft.cols[fc].splice(fi, kids + 1);
+      const block = draft.cols[fc].splice(fi, kids + 1).map(item => ({ ...item, layout: undefined }));
+      collapseSingleColumns(draft);
       const k = addColumnWith(draft, newcol, block);
       commit(draft);
       ed.selected = k;
       renderEditor();
+      return;
+    }
+    if (target) {
+      const draft = cloneDraft(ed.draft);
+      const index = Number(target.dataset.key.split(':')[1]);
+      const dest = draft.cols[ci][index];
+      const source = draft.cols[fc][fi];
+      if (dest.widget === 'empty' && !kids && source.layout?.length &&
+          !draft.cols[fc].some((item, i) => i !== fi && JSON.stringify(item.layout) === JSON.stringify(source.layout))) {
+        draft.cols[fc][fi] = { ...dest, layout: source.layout };
+        draft.cols[ci][index] = { ...source, layout: dest.layout };
+        commit(draft, `${ci}:${index}`);
+        return;
+      }
+      const block = draft.cols[fc].splice(fi, kids + 1).map(item => ({ ...item, layout: dest.layout }));
+      const replace = dest.widget === 'empty';
+      let to = replace ? index : at;
+      if (ci === fc && to > fi) to -= block.length;
+      draft.cols[ci].splice(to, Number(replace), ...block);
+      collapseSingleColumns(draft);
+      commit(draft, `${ci}:${to}`);
       return;
     }
     const own = ed.draft.cols[fc][fi].level === 2 ? 2 : 1;
@@ -2958,6 +3197,52 @@
     </div>`);
   widgetShop.append(calendarResult);
 
+  const shopPreview = $('#rpShopPv');
+  const catalog = el('div', 'rp-catalog');
+  shopPreview.before(catalog);
+  const navigation = el('div', 'rp-calendar-list rp-navigation', `
+    <strong>Навигация</strong>
+    <button type="button" class="rp-calendar-result" data-widget="calendar">
+      Календарь<span class="rp-calendar-preview"></span>
+    </button>
+    <button type="button" class="rp-calendar-result" data-widget="navigation">
+      Список страниц
+      <span class="rp-sw__desc">Позволяет вручную сформировать свой список страниц</span>
+      <span class="rp-calendar-preview rp-pages-preview" aria-hidden="true">
+        <strong>Список страниц</strong>
+        <span>Сформируйте свой список страниц, который должен отображаться в виджете</span>
+        <img src="assets/img/nav-empty.svg" alt="">
+        <span class="ico24 rp-wz__plus">&#xEAE9;</span>
+      </span>
+    </button>`);
+  const sections = el('div', 'rp-shop__sections');
+  for (const zone of [...shopPreview.querySelectorAll('.rp-wz')].slice(0, 4)) {
+    zone.style.top = '0';
+    sections.append(zone);
+  }
+  const widgets = el('div', 'rp-shop__widgets');
+  widgets.append(shopPreview);
+  catalog.append(sections, navigation, widgets);
+  const allCategory = $('#rpCats .is-selected');
+  const navCategory = $('#rpCats').children[SHOP_CATS.findIndex(([name]) => name === 'Навигация')];
+  function showNavigation(only) {
+    allCategory.classList.toggle('is-selected', !only);
+    navCategory.classList.toggle('is-selected', only);
+    sections.hidden = widgets.hidden = only;
+    catalog.scrollTop = 0;
+  }
+  for (const category of [allCategory, navCategory]) {
+    category.tabIndex = 0;
+    category.setAttribute('role', 'button');
+    category.addEventListener('click', () => showNavigation(category === navCategory));
+    category.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        category.click();
+      }
+    });
+  }
+
   function filterCalendar(active) {
     widgetShop.classList.toggle('has-calendar', active);
     shopSearch.textContent = active ? 'Календарь' : 'Найти';
@@ -2974,7 +3259,19 @@
     }
   });
 
+  function openCellShop(col, at) {
+    closeItemWin();
+    plusNewCol = null;
+    plusAt = { col, at, cell: ed.draft.cols[col][at] };
+    openWidgetShop();
+  }
+
   function insertAtPlus(draft, block) {
+    if (plusAt?.cell) {
+      const { col, at, cell } = plusAt;
+      draft.cols[col][at] = { ...block, layout: cell.layout };
+      return col + ':' + at;
+    }
     if (plusNewCol) {
       if (plusOwner.dataset.col == null) return addColumnWith(draft, plusNewCol, [block]);
       const index = Number(plusOwner.dataset.col) + Number(plusNewCol === 'right');
@@ -2987,18 +3284,30 @@
     return ci + ':' + at;
   }
 
-  $('.rp-calendar-result', calendarResult).addEventListener('click', () => {
+  $('.rp-calendar-result', calendarResult).addEventListener('click', () => addShopWidget('calendar'));
+  navigation.querySelectorAll('[data-widget]').forEach(button => {
+    button.addEventListener('click', () => addShopWidget(button.dataset.widget));
+  });
+  function addShopWidget(type) {
     if (!ed) return;
+    if (plusAt?.cell && ed.draft.cols[plusAt.col]?.[plusAt.at] !== plusAt.cell) {
+      closeWidgetPanel();
+      return;
+    }
     const draft = cloneDraft(ed.draft);
-    const key = insertAtPlus(draft, { ...sub('Календарь'), widget: 'calendar' });
+    const key = insertAtPlus(draft, type === 'navigation' ? navList([]) : { ...sub('Календарь'), widget: 'calendar' });
     closeWidgetPanel();
     commit(draft);
     select(key);
     const overflow = stageRect(editor).top + editor.offsetHeight - 900;
     if (overflow > 0) editor.style.top = Math.max(0, editor.offsetTop - Math.ceil(overflow)) + 'px';
-    const calendar = $('.sme-w--calendar.is-selected', smeCard);
-    if (calendar) smeCard.scrollTop = calendar.offsetTop + calendar.offsetHeight - smeCard.clientHeight + 8;
-  });
+    const added = $('.sme-w.is-selected', smeCard);
+    if (added) {
+      const scroller = smeCard.parentElement;
+      const bottom = (added.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom) / scale;
+      if (bottom > 0) scroller.scrollTop += bottom + 8;
+    }
+  }
 
   function openWidgetShop() {
     closePlusMenu();
@@ -3021,6 +3330,9 @@
     widgetShop.style.removeProperty('top');
     widgetShop.style.removeProperty('bottom');
     shopSearch.disabled = !ed;
+    navigation.hidden = !ed;
+    if (ed) $('.rp-calendar-preview', navigation).innerHTML = calendarWidgetHTML()
+      + '<span class="ico24 rp-wz__plus" aria-hidden="true">&#xEAE9;</span>';
     widgetShop.classList.add('is-panel');
     widgetShop.hidden = false;
   }
@@ -3029,6 +3341,7 @@
     if (!widgetShop.classList.contains('is-panel')) return;
     widgetShop.hidden = true;
     filterCalendar(false);
+    showNavigation(false);
     shopSearch.disabled = true;
     widgetShop.classList.remove('is-panel');
   }
@@ -3253,6 +3566,7 @@
   let aeEdit = null; // переименование: { text, id }
   // свойства из окна настроек (short, pageId, selected, group) — в черновике только отличные от значений по умолчанию
   const aeItem = (s) => ({ id: s.id, title: s.title, icon: s.customIcon ?? null, ...(s.pinned ? { pinned: true } : {}),
+    ...(s.tooltip && { tooltip: s.tooltip }), ...(s.roleGroups?.length && { roleGroups: s.roleGroups }),
     ...(s.customShort && { short: s.customShort }), ...(s.pageId && { pageId: s.pageId }),
     ...(s.selectedTitle && { selected: s.selectedTitle }), ...(s.group && { group: s.group }) });
   // название в узком аккордеоне по умолчанию: исходное сокращение или само название
@@ -3260,12 +3574,45 @@
   const aeKey = (d) => JSON.stringify(d);
   const aeBase = () => ORIGINAL_IDS.map((id) => ({ id, title: PRISTINE[id].title, icon: null })); // «Вернуть исходное»
 
+  // Тот же редактор виджетов, что у подменю. На панели разделы идут одним списком.
+  let savedWidgets = null;
+  function openAccordionWidgets() {
+    const rows = SECTIONS.map(aeItem);
+    const base = { title: '', icon: null, showHead: false, cols: [[navList(aeBase())]] };
+    const draft = savedWidgets?.key === aeKey(rows) ? cloneDraft(savedWidgets.draft)
+      : { ...base, cols: [[navList(rows)]] };
+    ed = { accordion: true, sec: { id: 'accordion', icon: '' }, draft, base,
+      hist: [cloneDraft(draft)], at: 0, selected: null, folded: new Set() };
+    smeConfirm.hidden = true;
+    renderEditor();
+    shield.hidden = editor.hidden = false;
+    accGear.classList.add('is-active');
+    const source = $('.accordion .acc-item__title');
+    const target = $('.acc-item__title', smeCard);
+    const anchor = stageRect(source && target ? source : $('.accordion'));
+    const item = stageRect(source && target ? target : smeCard);
+    const frame = stageRect(editor);
+    editor.style.left = Math.max(0, anchor.left - item.left + frame.left) + 'px';
+    editor.style.top = Math.max(0, anchor.top - item.top + frame.top) + 'px';
+  }
+  function saveAccordionWidgets() {
+    const draft = cloneDraft(ed.draft);
+    draft.cols = draft.cols.map(col => col.map(block => !block.items ? block : {
+      ...block, items: block.items.map(row => row.id ? row :
+        { ...row, id: aeNewSection(row.title), icon: row.icon ?? ADDED_ICON })
+    }));
+    closeEditor();
+    applySections(draft.cols.flatMap(col => col.flatMap(block => block.items ?? [])));
+    savedWidgets = { key: aeKey(SECTIONS.map(aeItem)), draft };
+  }
+
   function openAe() {
     closeRp();
     closeAccMore();
     closeSubmenu();
     closeOtherWindows();
     cancelLeave();
+    if (stage.dataset.scenario === 'simple-accordion') return openAccordionWidgets();
     const draft = SECTIONS.map(aeItem);
     ae = { draft, hist: [aeKey(draft)], at: 0, selected: null };
     smeConfirm.hidden = true;
@@ -3275,7 +3622,6 @@
     accEditor.hidden = false;
     stage.classList.add('is-ae-open');
     accGear.classList.add('is-active');
-    // редактор — ровно на аккордеоне страницы: аккордеон сам переходит в режим редактирования
     const acc = stageRect($('.accordion'));
     accEditor.style.left = Math.round(acc.left) + 'px';
     accEditor.style.top = Math.round(acc.top) + 'px';
@@ -3329,7 +3675,7 @@
     aeUndo.disabled = ae.at === 0;
     aeRedo.disabled = ae.at === ae.hist.length - 1;
     aeReset.disabled = aeKey(draft) === aeKey(aeBase());
-    if (iw?.ae) renderItemWin(); // правки окна настроек видны на пункте и после перерисовки
+    if (iw?.ae && !iw.items) renderItemWin();
   }
 
   // Тулбар выделенного пункта (Figma 18582:28278, без закрепления): заменить (меню «+», страница встаёт на место пункта, как в подменю),
@@ -3491,8 +3837,9 @@
 
   // ✓: аккордеон по черновику — порядок, названия, иконки; удалённые пропадают, новые встают. Заголовки подменю
   // при переименовании не меняются (как в редакторе подменю).
-  function saveAe() {
-    const items = ae.draft.map((it) => {
+  function saveAe() { applySections(ae.draft); }
+  function applySections(draft) {
+    const items = draft.map((it) => {
       const s = ALL_SECTIONS[it.id];
       if (it.title !== s.title && !s.submenu.headLabel && s.submenu.head == null) s.submenu.head = s.title;
       s.title = it.title;
@@ -3502,12 +3849,14 @@
       s.selectedTitle = it.selected ?? null;
       s.group = it.group ?? null;
       s.customIcon = it.icon;
+      s.tooltip = it.tooltip;
+      s.roleGroups = it.roleGroups;
       s.pinned = !!it.pinned; // закреплённый снизу — в самом низу аккордеона
       if (it.sub) applySubmenu(s, it.sub); // подменю, настроенное из тулбара пункта
       return s;
     });
     SECTIONS.splice(0, SECTIONS.length, ...items);
-    closeAe();
+    if (ae) closeAe();
     if (state.page.section && !SECTIONS.some((s) => s.id === state.page.section)) goPage(null, null);
     renderAccordion();
     record();
@@ -3724,7 +4073,7 @@
   const IW_SHOWS = [['both', 'Новые и общие события'], ['new', 'Только новые события'], ['total', 'Общее количество событий']];
   const IW_DEMO = { accent: '3', count: '12' }; // демо-цифры счётчика, если своих у пункта нет
   // окно — в «Общем демо» и в «Подменю → Редактор»
-  function itemSettingsOn() { return ['demo', 'submenu-editor', 'separate', 'experiment', 'menu-setup'].includes(stage.dataset.scenario); }
+  function itemSettingsOn() { return ['demo', 'simple-accordion', 'submenu-editor', 'separate', 'experiment', 'menu-setup'].includes(stage.dataset.scenario); }
 
   // Элемент справа пункта ⇄ настройки окна
   function iwFromRight(r) {
@@ -3781,7 +4130,65 @@
     navRowMenu.style.top = Math.max(0, Math.min(900 - navRowMenu.offsetHeight, Math.round(top))) + 'px';
     $('button:not([hidden])', navRowMenu).focus();
   }
-  function editNavRow(line, i, settings) {
+  const navEdit = $('#navEditWindow');
+  itemWin.append(navEdit);
+  function navIconHTML(row) {
+    const sec = ALL_SECTIONS[row.id] ?? { customIcon: ADDED_ICON };
+    return iconHTML({ ...sec, customIcon: row.icon ?? sec.customIcon });
+  }
+  function closeNavEdit() {
+    if (navEdit.hidden) return;
+    if (pick?.anchor === $('#navIcon')) closeIconPick();
+    navEdit.hidden = true;
+    for (const child of itemWin.children) child.inert = false;
+  }
+  function openNavEdit(line, index) {
+    const original = iw.items[index];
+    const name = $('#navName'), title = $('#navEditTitle'), field = $('#navEditNameField');
+    const icon = $('#navIcon'), tooltip = $('#navTooltip'), page = $('#navPageId');
+    const reset = $('#navEditReset');
+    let draft;
+    const sync = () => {
+      $('#navIconField').hidden = !ed.accordion;
+      if (ed.accordion) icon.innerHTML = navIconHTML(draft);
+      reset.disabled = JSON.stringify(draft) === JSON.stringify(original);
+      navEdit.style.top = Math.max(0, Math.min(stageRect(line).top - stageRect(itemWin).top,
+        900 - stageRect(itemWin).top - navEdit.offsetHeight)) + 'px';
+    };
+    const restore = () => {
+      draft = { ...original };
+      title.hidden = false;
+      field.hidden = true;
+      title.textContent = name.value = original.title;
+      tooltip.value = original.tooltip ?? '';
+      page.value = original.pageId ?? '';
+      sync();
+    };
+    for (const child of itemWin.children) child.inert = child !== navEdit;
+    navEdit.hidden = false;
+    restore();
+    navEdit.focus({ preventScroll: true });
+    title.onclick = () => { title.hidden = true; field.hidden = false; name.focus(); name.select(); };
+    name.oninput = () => { draft.title = name.value.trim() || original.title; sync(); };
+    name.onblur = () => { title.textContent = draft.title; title.hidden = false; field.hidden = true; };
+    tooltip.oninput = () => { draft.tooltip = tooltip.value || undefined; sync(); };
+    page.oninput = () => { draft.pageId = page.value.trim() || undefined; sync(); };
+    icon.onclick = () => openIconPick(icon, draft.icon, value => { draft.icon = value; sync(); });
+    reset.onclick = restore;
+    $('#navEditClose').onclick = closeNavEdit;
+    $('#navEditDone').onclick = () => {
+      iw.items[index] = draft;
+      closeNavEdit();
+      renderNavSettings();
+    };
+  }
+  navEdit.onkeydown = e => {
+    if (!iconPick.hidden) return;
+    e.stopPropagation();
+    if (e.key === 'Escape') closeNavEdit();
+    if (e.key === 'Enter' && e.target.matches('input[type=text]')) $('#navEditDone').click();
+  };
+  function editNavRow(line, i) {
     const row = iw.items[i] ?? { ...sub(''), node: true };
     const form = el('form', 'tw-row__rename', `
       <input type="text" class="tw-row__input" aria-label="Название пункта" autocomplete="off" spellcheck="false">
@@ -3790,16 +4197,9 @@
     const input = $('input', form);
     input.value = row.title;
     if (row.node) input.placeholder = 'Название узла';
-    const page = document.createElement('input');
-    if (settings) {
-      page.className = 'tw-row__input';
-      page.placeholder = 'ID страницы';
-      page.setAttribute('aria-label', page.placeholder);
-      page.value = row.pageId ?? '';
-      input.after(page);
-    }
     line.draggable = false;
-    line.replaceChildren(form);
+    $('.tw-row__text', line).replaceWith(form);
+    $('.tw-row__cmds', line).remove();
     input.focus();
     input.select();
     form.onsubmit = e => {
@@ -3807,7 +4207,6 @@
       const title = input.value.trim();
       if (!title) return input.focus();
       const item = { ...row, title };
-      if (settings) item.pageId = page.value.trim() || undefined;
       iw.items[i] = item;
       renderNavSettings();
     };
@@ -3824,7 +4223,8 @@
     const action = button.dataset.act;
     navTrigger.focus();
     closeNavMenu();
-    if (action === 'rename' || action === 'settings') editNavRow(line, i, action === 'settings');
+    if (action === 'rename') editNavRow(line, i);
+    if (action === 'settings') openNavEdit(line, i);
     if (action === 'delete') $('[data-cmd="delete"]', line).click();
     if (action === 'up' || action === 'down') {
       const target = i + (action === 'up' ? -1 : 1);
@@ -3944,7 +4344,7 @@
       line.dataset.index = i;
       more.onclick = () => toggleNavMenu(more);
       line.onmousedown = e => {
-        if (e.target.closest('[data-cmd]') || $('.tw-row__rename', line)) return;
+        if (e.target.closest('button') || $('.tw-row__rename', line)) return;
         const draft = iw;
         reorderRows(e, line, 'y', moved => {
           if (!moved || iw !== draft || !rows.isConnected) return;
@@ -3952,19 +4352,44 @@
           renderNavSettings();
         });
       };
+      if (ed.accordion) {
+        const icon = el('button', 'tw-row__icon-button', navIconHTML(row));
+        icon.type = 'button';
+        icon.setAttribute('aria-label', 'Выбрать иконку пункта');
+        icon.setAttribute('aria-haspopup', 'dialog');
+        icon.setAttribute('aria-controls', 'iconPick');
+        icon.onclick = () => openIconPick(icon, row.icon, value => {
+          iw.items[i] = { ...row, icon: value };
+          renderNavSettings();
+        });
+        line.append(icon);
+      }
+      line.onclick = e => {
+        if (line.isConnected && !e.target.closest('button, form') && !$('.tw-row__rename', line)) openNavEdit(line, i);
+      };
       line.append(label, commands);
       rows.append(line);
     });
-    const actions = el('div', 'nav-actions');
-    const style = 'nav-add btn btn--link btn--style-unaccented btn--size-xl';
-    const add = el('button', style, '+ Пункт');
+    const empty = !iw.items.length;
+    const actions = el('div', empty ? 'nav-hint' : 'nav-actions');
+    const style = empty ? 'nav-add nav-picker-link' : 'nav-add btn btn--link btn--style-unaccented btn--size-m';
+    const add = el('button', style, empty ? 'Выберите страницы' : '+ Добавить');
     add.type = 'button';
     add.onclick = openPagePicker;
     actions.append(add);
-    navSettings.append(actions);
+    if (empty) actions.append(', которые должны отображаться в виджете');
+    if (empty) navSettings.replaceChildren(actions);
+    else navSettings.append(actions);
     $('#iwReset').disabled = JSON.stringify(iw.items) === JSON.stringify(navAt(iw.key));
-    $('#iwDone').disabled = !iw.items.length;
     previewNavList(iwDraft().draft);
+  }
+  function showNavSettings() {
+    iwTitle.textContent = iw.title;
+    iwTitle.contentEditable = 'false';
+    iwIcon.hidden = true;
+    $('.iw-blocks', itemWin).hidden = true;
+    navSettings.hidden = false;
+    renderNavSettings();
   }
   function openItemWin(key) {
     closeOtherWindows();
@@ -3982,10 +4407,7 @@
     iwTitle.contentEditable = it?.items ? 'false' : 'plaintext-only';
     if (it?.items) {
       iw.items = it.items.slice();
-      iwIcon.hidden = true;
-      $('.iw-blocks', itemWin).hidden = true;
-      navSettings.hidden = false;
-      renderNavSettings();
+      showNavSettings();
     } else renderItemWin();
     itemWin.hidden = false;
     // левый край — в 8 от правого края виджета, верх — по верху виджета
@@ -4022,6 +4444,8 @@
 
   function closeItemWin() {
     if (!iw) return;
+    closeNavEdit();
+    if (pick && navSettings.contains(pick.anchor)) closeIconPick();
     if (pick?.anchor === iwIcon) closeIconPick();
     if (iw.items) {
       iwTitle.contentEditable = 'plaintext-only';
@@ -4031,7 +4455,6 @@
       if (ed) previewNavList(ed.draft);
       navSettings.hidden = true;
       $('.iw-blocks', itemWin).hidden = false;
-      $('#iwDone').disabled = false;
     }
     iw = null;
     closeIwMenu();
@@ -4091,7 +4514,7 @@
     if (iw.items) {
       const draft = cloneDraft(ed.draft);
       const [c, i] = key.split(':').map(Number);
-      draft.cols[c][i] = navList(iw.items.slice());
+      draft.cols[c][i] = { ...draft.cols[c][i], items: iw.items.slice() };
       return { draft, selKey: key };
     }
     const right = iwRight();
@@ -4178,7 +4601,7 @@
     else renderEditor(); // виджет — снова из черновика
   });
   $('#iwReset').addEventListener('click', () => {
-    if (iw.items) { iw.items = navAt(iw.key).slice(); renderNavSettings(); return; }
+    if (iw.items) { iw.items = (navAt(iw.key)).slice(); renderNavSettings(); return; }
     const [title, level, pinned, right, icon, props] = JSON.parse(iw.start);
     iwTitle.textContent = title;
     iwSet({ title, level, pinned, ...iwFromRight(right), nums: iw.nums, props, ...(iw.ae && { icon }) });
@@ -4304,15 +4727,63 @@
     plusOwner.classList.remove('is-active');
   }
 
-  smePlus.addEventListener('click', () => (plusMenu.hidden ? openPlusMenu(smePlus) : closePlusMenu()));
+  smePlus.addEventListener('click', () => {
+    closeItemWin();
+    stopTitleEdit(true);
+    closePlusMenu();
+    plusOwner = smePlus;
+    plusAt = plusNewCol = null;
+    openWidgetShop();
+  });
   accPlus.addEventListener('click', () => (plusMenu.hidden ? openPlusMenu(accPlus) : closePlusMenu()));
+  function addEmptyCell(marker) {
+    closeItemWin();
+    closeWidgetPanel();
+    const draft = cloneDraft(ed.draft);
+    const side = marker.dataset.newcol;
+    const cell = { widget: 'empty', title: '', level: 1 };
+    const owner = marker.closest('.sme-w');
+    let selection = ed.selected;
+    if (!owner && side) {
+      addColumnWith(draft, side, [cell]);
+    } else {
+      const col = draft.cols[Number(marker.dataset.col)];
+      const index = Number(owner?.dataset.key.split(':')[1]);
+      const current = col[index];
+      let at = Number(marker.dataset.at);
+      if (side) {
+        const row = crypto.randomUUID();
+        const path = current.layout ?? [];
+        const other = side === 'right' ? 'left' : 'right';
+        col[index] = { ...current, layout: [...path, [row, other]] };
+        cell.layout = [...path, [row, side]];
+        at = index + Number(side === 'right');
+      } else {
+        cell.layout = current?.layout;
+      }
+      col.splice(at, 0, cell);
+      if (selection) {
+        const [ci, ii] = selection.split(':').map(Number);
+        if (draft.cols[ci] === col && ii >= at) selection = `${ci}:${ii + 1}`;
+      }
+    }
+    commit(draft, selection);
+  }
+
   smeCard.addEventListener('click', (e) => {
-    const m = e.target.closest('.sme-mk') ?? (e.target.closest('.sme-empty__btn') && e.target.closest('.sme-list.is-empty'));
+    const button = e.target.closest('.sme-empty__btn');
+    if (button) {
+      const cell = button.closest('.sme-w--empty');
+      const list = button.closest('.sme-list.is-empty');
+      if (cell) openCellShop(...cell.dataset.key.split(':').map(Number));
+      else if (list) openCellShop(Number(list.dataset.col), 0);
+      return;
+    }
+    const m = e.target.closest('.sme-mk');
     if (m?.classList.contains('sme-mk--gap') && !e.target.closest('.sme-mk__dot')) return; // «Настройка меню»: пункт добавляет только плюс, не вся линия
     if (!m || (m.dataset.at == null && !m.dataset.newcol)) return; // вне реестра плюсы пока ничего не добавляют
-    const again = !plusMenu.hidden && plusOwner === m;
     if (!plusMenu.hidden) closePlusMenu();
-    if (!again) openPlusMenu(m);
+    addEmptyCell(m);
   });
   $('#plusMenuClose').addEventListener('click', closePlusMenu);
   plusSearch.addEventListener('input', renderPlusMenu);
@@ -4338,7 +4809,11 @@
     }
     // Пока открыто подтверждение — только Esc (= «Отмена»).
     if (!smeConfirm.hidden) { if (e.key === 'Escape') { e.stopImmediatePropagation(); smeConfirm.hidden = true; } return; }
-    if (e.key === 'Delete') { e.preventDefault(); deleteSelected(); }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (!ed.selected || e.target.isContentEditable || e.target.matches?.('input, textarea, select')) return;
+      e.preventDefault();
+      deleteSelected();
+    }
     else if (e.key === 'Escape') {
       e.stopImmediatePropagation();
       select(null);
